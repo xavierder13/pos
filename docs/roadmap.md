@@ -28,6 +28,8 @@ move shipped items to "Done" as one line each.
 
 - Multiple locations from the start (stores + warehouses). (user, 2026-11-19)
 - One GitHub repo for everything: `xavierder13/pos`, branch `master`; old project kept on `legacy-master`. (user, 2026-11-19)
+- The roadmap and every feature follow **real-world store processes**, modelled on the leading POS products
+  and their recommended flows (research them before planning a module; note deviations). (user, 2026-12-01)
 - Invoice numbers per terminal; SC/PWD and a manual discount never on the same sale; refunds in the first
   Sales build (user, 2026-12-01). Why: `docs/decisions.md` D5.
 
