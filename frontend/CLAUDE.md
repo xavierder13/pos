@@ -28,7 +28,7 @@ src/routes/permissionRoutes.jsx       every signed-in page: { permissions, path,
 src/config/menu.jsx                   sidebar entries + titles/breadcrumbs
 src/layouts/MainLayout.jsx            the back-office shell (menu sections, Open Register, online pill + clock)
 src/layouts/RegisterLayout.jsx        the register's full-screen shell (routes with layout: 'register')
-src/pages/register/                   the sell screen: useTicket (sale + per-tax-class totals), PaymentModal; data from /register/catalog
+src/pages/register/                   the sell screen: useTicket + saleMath (= backend SaleCalculator), PaymentModal saves the sale
 src/pages/inventory/                  Stock, Stock documents (+ view), Movements; StockDocumentModal (receive / adjust / transfer)
 src/components/inputs/                MoneyInput (pesos in, centavos out), LocationSelect, ProductPicker
 src/hooks/usePagedList.js             a server-paged list kept in the page (lists no other page shares)

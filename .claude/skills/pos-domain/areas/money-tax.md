@@ -6,10 +6,13 @@
   Planned: a store setting from the API, with the env as fallback.
 - `utils/money.js`: `formatMoney(minor)`, `toMinor(major)` (rounds half away from zero), `toMajor`,
   `MINOR_DIGITS` (0 for JPY), `CURRENCY_SYMBOL`.
-- Register totals (`useTicket.js` → `totalsOf(sale, { rate, inclusive })`): subtotal = Σ price × qty;
-  discount = round(subtotal × pct); taxable = subtotal − discount. Inclusive (PH VAT, the demo):
-  per tax class: the discount is spread by value, VAT = round(vatable × rate / (1 + rate)).
-  Exclusive: tax = round(vatable × rate), added to the total.
+- **Sale totals** are computed in ONE algorithm: backend `app/Services/Sales/SaleCalculator.php`, mirrored by
+  the register in `pages/register/saleMath.js` (`useTicket` → `totalsOf`). Change both together; the cases
+  are pinned in `tests/Unit/Sales/SaleCalculatorTest.php` and `saleMath.check.mjs`. Steps: gross per line =
+  round(price × qty); SC/PWD: VAT removed from eligible vatable lines (gross × 10000 / (10000 + rate)), then
+  the statutory % off the eligible base; or a manual % off the subtotal; then VAT = round(vatable × rate /
+  (10000 + rate)). Each amount is rounded once (half up) and spread over lines by largest remainder, so lines
+  add up exactly. Rates in basis points (`config/pos.php`: `vat_rate_bp` 1200).
 - PH specifics (VAT classes, senior/PWD maths, invoice fields): `ph-compliance.md`.
 
 ## Rules for the real implementation

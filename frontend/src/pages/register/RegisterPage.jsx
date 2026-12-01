@@ -8,58 +8,72 @@
 // exact barcode / SKU match (or the only match) straight to the sale.
 // Shortcuts: F2 focus the search · F8 hold · F9 pay.
 //
-// Products come from GET /register/catalog (active products, categories, store locations); the
-// selling location is remembered per browser (one register = one store). Until the Sales module
-// exists a completed sale is not saved: the banner says so.
+// Products, terminals, the VAT rate and the SC/PWD rules come from GET /register/catalog; the
+// terminal (till) is remembered per browser (one browser = one till). Paying in full saves the sale
+// (POST /sales) with a client-made ULID, so a retry after a dropped connection is never a second sale.
+// If the server's prices differ (422), the catalog reloads and the lines are re-priced.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { App, Badge, Button, Empty, Input, Popconfirm, Result, Select, Spin, Tooltip } from 'antd';
+import { App, Badge, Button, Empty, Input, Popconfirm, Result, Select, Spin, Tag, Tooltip } from 'antd';
 import {
-  BarcodeOutlined, EnvironmentOutlined, DeleteOutlined, ExperimentOutlined, MinusOutlined, PauseCircleOutlined,
-  PercentageOutlined, PlusOutlined, ShoppingCartOutlined, StopOutlined, UserOutlined,
+  BarcodeOutlined, DeleteOutlined, DesktopOutlined, IdcardOutlined, MinusOutlined, PauseCircleOutlined,
+  PercentageOutlined, PlusOutlined, ShoppingCartOutlined, StopOutlined, UserOutlined, WarningOutlined,
 } from '@ant-design/icons';
 import { COLORS } from '../../utils/theme';
 import { formatMoney } from '../../utils/money';
-import { VAT } from '../../utils/tax';
 import registerApi from '../../services/register/registerApi';
+import saleApi from '../../services/sales/saleApi';
+import useAuth from '../../hooks/useAuth';
+import ulid from '../../utils/ulid';
 import handleApiError from '../../utils/handleApiError';
 import useTicket from './useTicket';
 import PaymentModal from './PaymentModal';
 import DiscountModal from './DiscountModal';
 import HeldSalesDrawer from './HeldSalesDrawer';
+import StatutoryModal from './StatutoryModal';
+import { computeSale } from './saleMath';
 
 // category colours, in order (a strip on each tile and the active chip)
 const TONES = [COLORS.info, COLORS.accent, COLORS.success, COLORS.actionDownload, COLORS.navy, COLORS.actionView];
 
-const LOCATION_KEY = 'register_location';
-const readLocation = () => {
-  try { return Number(localStorage.getItem(LOCATION_KEY)) || null; } catch { return null; }
+const TERMINAL_KEY = 'register_terminal';
+const readTerminal = () => {
+  try { return Number(localStorage.getItem(TERMINAL_KEY)) || null; } catch { return null; }
 };
+const DEFAULT_VAT_BP = 1200;
 
 const RegisterPage = () => {
   const { message } = App.useApp();
-  const ticket = useTicket(VAT);
-  const [catalog, setCatalog] = useState({ state: 'loading', products: [], categories: [], locations: [] });
-  const [locationId, setLocationId] = useState(readLocation);
+  const { can } = useAuth();
+  const [catalog, setCatalog] = useState({ state: 'loading', products: [], categories: [], terminals: [], statutory_discounts: [] });
+  const pricing = useMemo(() => ({
+    vatRateBp: catalog.vat_rate_bp ?? DEFAULT_VAT_BP, statutoryTypes: catalog.statutory_discounts ?? [],
+  }), [catalog.vat_rate_bp, catalog.statutory_discounts]);
+  const ticket = useTicket(pricing);
+  const [terminalId, setTerminalId] = useState(readTerminal);
+  const clientIdRef = useRef(null);   // this sale's ULID: kept across retries, new after each completed sale
   const { sale, totals } = ticket;
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [paying, setPaying] = useState(false);
   const [discounting, setDiscounting] = useState(false);
+  const [statutoryOpen, setStatutoryOpen] = useState(false);
   const [heldOpen, setHeldOpen] = useState(false);
   const searchRef = useRef(null);
   const linesEndRef = useRef(null);
 
-  const loadCatalog = async () => {
-    setCatalog((c) => ({ ...c, state: 'loading' }));
+  const loadCatalog = async ({ quiet = false } = {}) => {
+    if (!quiet) setCatalog((c) => ({ ...c, state: 'loading' }));
     try {
       const { data } = await registerApi.catalog();
       setCatalog({ state: 'ready', ...data });
-      // keep the remembered location if it still sells, else the first store
-      setLocationId((id) => (data.locations.some((l) => l.id === id) ? id : data.locations[0]?.id ?? null));
+      // keep the remembered till if it still sells, else the first one
+      setTerminalId((id) => (data.terminals.some((t) => t.id === id) ? id : data.terminals[0]?.id ?? null));
+      return data;
     } catch (error) {
       handleApiError(error, message);
-      setCatalog((c) => ({ ...c, state: 'error' }));
+      if (!quiet) setCatalog((c) => ({ ...c, state: 'error' }));
+      return null;
     }
   };
 
@@ -70,8 +84,12 @@ const RegisterPage = () => {
   }, []);
 
   useEffect(() => {
-    try { if (locationId) localStorage.setItem(LOCATION_KEY, locationId); } catch { /* storage blocked */ }
-  }, [locationId]);
+    try { if (terminalId) localStorage.setItem(TERMINAL_KEY, terminalId); } catch { /* storage blocked */ }
+  }, [terminalId]);
+
+  // a different sale (lines, discount, SC/PWD, held / resumed) or another till → a new sale ID, so a
+  // retry can only ever resend the very sale that was attempted
+  useEffect(() => { clientIdRef.current = null; }, [sale, terminalId]);
 
   const toneOf = useMemo(() => {
     const map = new Map(catalog.categories.map((c, i) => [c.id, TONES[i % TONES.length]]));
@@ -85,7 +103,12 @@ const RegisterPage = () => {
   }, [catalog.products, query, category]);
 
   const focusSearch = () => searchRef.current?.focus();
-  const canPay = sale.lines.length > 0;
+  const terminal = catalog.terminals.find((t) => t.id === terminalId) ?? null;
+  const hasLines = sale.lines.length > 0;
+  const canPay = hasLines && !!terminal;
+  const canDiscount = can('sale-discount');
+  const eligibleCount = sale.lines.filter((l) => l.eligible).length;
+  const statutoryLabel = sale.statutory ? pricing.statutoryTypes.find((t) => t.type === sale.statutory.type)?.label : null;
 
   const addProduct = (product) => {
     ticket.add(product);
@@ -106,8 +129,14 @@ const RegisterPage = () => {
     }
   };
 
-  const hold = () => {
+  const openPayment = () => {
     if (!canPay) return;
+    clientIdRef.current ??= ulid();
+    setPaying(true);
+  };
+
+  const hold = () => {
+    if (!hasLines) return;
     ticket.hold();
     message.success('Sale held');
     focusSearch();
@@ -116,10 +145,10 @@ const RegisterPage = () => {
   // keyboard shortcuts, off while a dialog is open
   useEffect(() => {
     const onKey = (e) => {
-      if (paying || discounting || heldOpen) return;
+      if (paying || discounting || statutoryOpen || heldOpen) return;
       if (e.key === 'F2') { e.preventDefault(); focusSearch(); }
       if (e.key === 'F8') { e.preventDefault(); hold(); }
-      if (e.key === 'F9' && canPay) { e.preventDefault(); setPaying(true); }
+      if (e.key === 'F9' && canPay) { e.preventDefault(); openPayment(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -130,10 +159,37 @@ const RegisterPage = () => {
     linesEndRef.current?.scrollIntoView({ block: 'nearest' });
   }, [sale.lines.length]);
 
-  const completeSale = ({ change }) => {
+  // POST /sales: the server recomputes the sale and refuses it if its total differs from ours
+  const submitSale = async (tenders) => {
+    try {
+      const { data } = await saleApi.complete({
+        client_id: clientIdRef.current,
+        terminal_id: terminalId,
+        lines: sale.lines.map((l) => ({ product_id: l.id, quantity: l.qty })),
+        discount_pct: sale.discountPct || 0,
+        statutory: sale.statutory,
+        payments: tenders.map((t) => ({ method: t.method, amount: t.amount, reference: t.reference })),
+        expected_total: totals.total,
+      });
+      return data.data;
+    } catch (error) {
+      if (error.response?.status === 422 && /reload the register|no longer sold/.test(error.response.data?.message ?? '')) {
+        // prices or the catalog changed: re-price this sale from the fresh catalog, then the cashier pays again
+        const fresh = await loadCatalog({ quiet: true });
+        if (fresh) {
+          ticket.reprice(fresh.products);
+          setPaying(false);
+          message.warning('Prices changed: the sale was updated. Check the total and take payment again.');
+        }
+      }
+      throw error;
+    }
+  };
+
+  const finishSale = () => {
     setPaying(false);
     ticket.clear();
-    message.success(change > 0 ? `Sale complete: change ${formatMoney(change)} (practice, not saved)` : 'Sale complete (practice, not saved)');
+    clientIdRef.current = null;
     focusSearch();
   };
 
@@ -141,14 +197,16 @@ const RegisterPage = () => {
     <div className="reg">
       {/* ── products ─────────────────────────────── */}
       <section className="reg-catalog" aria-label="Products">
-        <div className="reg-demo" role="note">
-          <ExperimentOutlined /> Practice mode: completed sales are not saved until the Sales module is built.
-        </div>
+        {catalog.state === 'ready' && !catalog.terminals.length && (
+          <div className="reg-demo" role="alert">
+            <WarningOutlined /> No terminal is set up: add one in Settings → Terminals before selling.
+          </div>
+        )}
 
         <div className="reg-toolbar">
-          <Select value={locationId} onChange={setLocationId} size="large" className="reg-location" prefix={<EnvironmentOutlined />}
-            placeholder="Selling from…" options={catalog.locations.map((l) => ({ value: l.id, label: `${l.code} · ${l.name}` }))}
-            notFoundContent="No active store location" aria-label="Selling location" />
+          <Select value={terminalId} onChange={setTerminalId} size="large" className="reg-location" prefix={<DesktopOutlined />}
+            placeholder="Choose this till…" options={catalog.terminals.map((t) => ({ value: t.id, label: `${t.code} · ${t.name} (${t.location.code})` }))}
+            notFoundContent="No active terminal" aria-label="Terminal" />
           <span className="reg-toolbar__count">{catalog.products.length} products</span>
         </div>
 
@@ -199,7 +257,10 @@ const RegisterPage = () => {
         <div className="reg-ticket__head">
           <div>
             <div className="reg-ticket__title">Current sale</div>
-            <div className="reg-ticket__sub">{totals.items} item{totals.items === 1 ? '' : 's'}</div>
+            <div className="reg-ticket__sub">
+              {totals.items} item{totals.items === 1 ? '' : 's'}
+              {sale.statutory && <Tag color="purple" className="reg-ticket__sc">{statutoryLabel}: {sale.statutory.name}</Tag>}
+            </div>
           </div>
           <Tooltip title="Customers arrive with the Customers module">
             <Button icon={<UserOutlined />} disabled>Walk-in</Button>
@@ -243,9 +304,15 @@ const RegisterPage = () => {
           {totals.discount > 0 && (
             <div className="is-discount"><span>Discount {sale.discountPct}%</span><span className="money">−{formatMoney(totals.discount)}</span></div>
           )}
+          {sale.statutory && (
+            <>
+              <div className="is-discount"><span>Less VAT ({statutoryLabel})</span><span className="money">−{formatMoney(totals.vatExempt)}</span></div>
+              <div className="is-discount"><span>{statutoryLabel} discount</span><span className="money">−{formatMoney(totals.scPwdDiscount)}</span></div>
+            </>
+          )}
           <div className="is-minor"><span>VATable sales</span><span className="money">{formatMoney(totals.vatableSales)}</span></div>
-          <div className={VAT.inclusive ? 'is-minor' : ''}>
-            <span>{VAT.label}{VAT.inclusive ? ' (included)' : ''}</span><span className="money">{formatMoney(totals.tax)}</span>
+          <div className="is-minor">
+            <span>VAT {pricing.vatRateBp / 100}% (included)</span><span className="money">{formatMoney(totals.tax)}</span>
           </div>
           {totals.exemptSales > 0 && (
             <div className="is-minor"><span>VAT-exempt sales</span><span className="money">{formatMoney(totals.exemptSales)}</span></div>
@@ -257,22 +324,38 @@ const RegisterPage = () => {
         </div>
 
         <div className="reg-actions">
-          <Button size="large" icon={<PauseCircleOutlined />} disabled={!canPay} onClick={hold}>Hold <kbd className="kbd">F8</kbd></Button>
-          <Button size="large" icon={<PercentageOutlined />} disabled={!canPay} onClick={() => setDiscounting(true)}>Discount</Button>
+          <Button size="large" icon={<PauseCircleOutlined />} disabled={!hasLines} onClick={hold}>Hold <kbd className="kbd">F8</kbd></Button>
+          <Tooltip title={canDiscount ? null : 'You are not allowed to give discounts'}>
+            <Button size="large" icon={<PercentageOutlined />} disabled={!hasLines || !canDiscount} onClick={() => setDiscounting(true)}>Discount</Button>
+          </Tooltip>
+          <Button size="large" icon={<IdcardOutlined />} disabled={!hasLines} onClick={() => setStatutoryOpen(true)}
+            type={sale.statutory ? 'primary' : 'default'} ghost={!!sale.statutory}>
+            SC / PWD
+          </Button>
           <Popconfirm title="Void this sale?" description="Every line is removed." okText="Void sale" okButtonProps={{ danger: true }}
-            disabled={!canPay} onConfirm={() => { ticket.clear(); focusSearch(); }}>
-            <Button size="large" danger icon={<StopOutlined />} disabled={!canPay}>Void</Button>
+            disabled={!hasLines} onConfirm={() => { ticket.clear(); clientIdRef.current = null; focusSearch(); }}>
+            <Button size="large" danger icon={<StopOutlined />} disabled={!hasLines}>Void</Button>
           </Popconfirm>
         </div>
 
-        <Button type="primary" size="large" block className="reg-pay" disabled={!canPay} onClick={() => setPaying(true)}>
+        <Button type="primary" size="large" block className="reg-pay" disabled={!canPay} onClick={openPayment}>
           <span>Pay</span>
           <span className="money">{formatMoney(totals.total)}</span>
           <kbd className="kbd kbd--on-accent">F9</kbd>
         </Button>
       </aside>
 
-      {paying && <PaymentModal total={totals.total} onClose={() => setPaying(false)} onComplete={completeSale} />}
+      {paying && <PaymentModal total={totals.total} onClose={() => setPaying(false)} onSubmit={submitSale} onDone={finishSale} />}
+      {statutoryOpen && (
+        <StatutoryModal types={pricing.statutoryTypes} current={sale.statutory} eligibleCount={eligibleCount}
+          preview={(type) => {
+            const rule = pricing.statutoryTypes.find((t) => t.type === type);
+            return rule ? computeSale(sale.lines, { vatRateBp: pricing.vatRateBp, statutory: rule }).total : null;
+          }}
+          onClose={() => setStatutoryOpen(false)}
+          onRemove={() => { ticket.setStatutory(null); setStatutoryOpen(false); }}
+          onApply={(statutory) => { ticket.setStatutory(statutory); setStatutoryOpen(false); focusSearch(); }} />
+      )}
       {discounting && (
         <DiscountModal current={sale.discountPct} onClose={() => setDiscounting(false)}
           onApply={(pct) => { ticket.setDiscount(pct); setDiscounting(false); }} />

@@ -75,7 +75,7 @@ class InventoryController extends Controller
         $filters = $request->validate([
             'product_id' => ['nullable', 'integer'],
             'location_id' => ['nullable', 'integer'],
-            'type' => ['nullable', 'in:receipt,adjustment,transfer,opening'],
+            'type' => ['nullable', 'in:receipt,adjustment,transfer,opening,sale,refund'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
@@ -88,7 +88,7 @@ class InventoryController extends Controller
     public function documents(Request $request): AnonymousResourceCollection
     {
         $filters = $request->validate([
-            'type' => ['nullable', 'in:receipt,adjustment,transfer,opening'],
+            'type' => ['nullable', 'in:receipt,adjustment,transfer,opening,sale,refund'],
             'location_id' => ['nullable', 'integer'],
             'search' => ['nullable', 'string', 'max:100'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],

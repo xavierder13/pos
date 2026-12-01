@@ -20,3 +20,13 @@ on the `legacy-master` branch.
 Root `CLAUDE.md` is loaded every session, so it only routes (~4 KB). Procedures and domain rules are skills
 (only their descriptions cost tokens until used); review/testing run in agents (own context). Modelled on
 hris-workspace, minus its always-loaded 24 KB CLAUDE.md and the 110 KB roadmap.
+
+## D5 · Sales: terminals, one totals algorithm, refunds as documents (2026-12-01)
+The user chose **invoice numbers per terminal** (BIR: a gap-free series and a non-resettable grand total per
+machine), so a `terminals` record holds the counters and only `SaleService` moves them, under
+`lockForUpdate()`, at completion. **SC/PWD and a manual % discount never combine** on one sale (no double
+discount; simpler maths). Totals live in `SaleCalculator` (rounded once per sale, spread over lines by
+largest remainder); the register mirrors it in `saleMath.js` and the server refuses a sale whose total
+differs. Sales keep a bigint `id` (activity log, route binding) plus a client-made ULID `client_id` for
+idempotent retries. **Refunds** are `sales` rows of type `refund` with their own per-terminal series;
+refunding everything left takes exactly what is left, so a sale refunded in parts adds back to the centavo.

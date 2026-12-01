@@ -223,6 +223,31 @@ class InventoryService
         });
     }
 
+    /**
+     * Stock out for a sale (quantities negative) or back in for a refund (positive): called by
+     * SaleService inside its own transaction. Never refused for going below zero (a sale must not
+     * stop; the stock pages flag negatives). Products that don't track stock are skipped.
+     *
+     * @param  'sale'|'refund'  $type
+     * @param  array<int, array{product_id:int, quantity:string}>  $lines  signed quantities
+     */
+    public function postSale(string $type, int $saleId, string $saleNumber, int $locationId, int $userId, array $lines): ?StockDocument
+    {
+        $tracked = Product::whereIn('id', array_column($lines, 'product_id'))->where('track_stock', true)->pluck('id')->all();
+        $lines = array_values(array_filter($lines, fn ($l) => in_array($l['product_id'], $tracked, true)));
+        if (! $lines) {
+            return null;
+        }
+
+        $doc = $this->newDocument($type, $locationId, $userId, ['reference' => $saleNumber]);
+        $doc->update(['sale_id' => $saleId]);
+        foreach ($lines as $line) {
+            $this->move($doc, $line['product_id'], $locationId, $line['quantity'], null);
+        }
+
+        return $doc;
+    }
+
     // ── internals ────────────────────────────────────────────────
 
     /**

@@ -13,7 +13,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   await page.setViewport(SIZES.desktop);
   await page.goto(`${process.env.BASE}/login`, { waitUntil: 'networkidle0' });
-  await page.type('input[type=email], input#email, input[name=email]', 'admin@example.com');
+  await page.type('input[type=email], input#email, input[name=email]', process.env.EMAIL || 'admin@example.com');
   await page.type('input[type=password]', process.env.PW);
   await page.keyboard.press('Enter');
   await page.waitForNavigation({ waitUntil: 'networkidle0' }).catch(() => {});

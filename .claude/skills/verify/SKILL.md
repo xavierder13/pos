@@ -13,7 +13,7 @@ Run from the project root. Stop at the first failing step and report it (`test-e
    Show only the failing part of any output.
 2. UI (skip if no page changed and no paths were given):
    `bash .claude/skills/verify/scripts/ui-check.sh /path1 /path2 …` (default: `/` and `/register`).
-   It signs in as the seeded admin (password read from `backend/.env`, never printed), screenshots
+   It signs in as the seeded admin (email + password read from `backend/.env`, never printed), screenshots
    each path at desktop (1440×900) and tablet (820×1180) sizes and prints console errors.
    Screenshots land in `$TMPDIR/pos-ui/`; **look at each one** with Read before saying the UI is right:
    cut-off text, overlapping elements, wrong colours, empty areas.

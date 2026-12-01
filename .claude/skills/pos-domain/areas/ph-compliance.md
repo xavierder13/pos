@@ -7,9 +7,14 @@ receipts, and note here what was confirmed and when.
 ## Settings now
 
 - `VITE_CURRENCY=PHP`, `VITE_LOCALE=en-PH` (frontend `.env`, defaults in compose + `utils/money.js`).
-- `frontend/src/utils/tax.js`: `VAT` (12 %, inclusive) + `TAX_CLASSES`. Each product has a `tax_class`;
-  the register (`useTicket` → `totalsOf`) spreads the sale discount over the classes and shows VATable
-  sales (net), VAT, VAT-exempt and zero-rated sales. Quick cash buttons follow PH notes (20…1000).
+- `backend/config/pos.php`: `vat_rate_bp` (1200, inclusive) and `statutory_discounts` (senior, pwd: 20 %,
+  VAT-exempt), served to the register by `GET /register/catalog`. `frontend/src/utils/tax.js`: `TAX_CLASSES`
+  labels. Each product has a `tax_class` and `sc_pwd_eligible`.
+- Sales store the invoice breakdown (VATable sales net, VAT, VAT-exempt, zero-rated, SC/PWD discount, VAT
+  exemption) and the SC/PWD holder's name, ID no. and TIN; numbers are gap-free per terminal (`terminals`,
+  with MIN / serial / PTU and a non-resettable accumulated grand total). Quick cash buttons follow PH notes.
+- Not yet: the printed invoice (registered name, TIN, address: store settings), X/Z readings (shifts), an
+  e-journal export; who may see SC/PWD ID numbers (now anyone with `sale-list`).
 
 ## Tax
 

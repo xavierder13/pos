@@ -1,0 +1,14 @@
+/* src/pages/sales/sales.css — the sale view and refund dialog */
+.sale-muted { color: var(--muted); }
+.refund-lines .ant-input-number { width: 110px; }
+.refund-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.refund-total .money { font-size: 18px; }

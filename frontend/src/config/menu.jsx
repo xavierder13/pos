@@ -11,7 +11,7 @@
 //   (Sell / Back office / Settings), not a clickable entry
 
 import {
-  DatabaseOutlined, EnvironmentOutlined, FileDoneOutlined, HistoryOutlined, TagsOutlined,
+  DatabaseOutlined, DesktopOutlined, EnvironmentOutlined, FileTextOutlined, FileDoneOutlined, HistoryOutlined, TagsOutlined,
   AppstoreOutlined, AuditOutlined, CheckSquareOutlined, ClockCircleOutlined, DashboardOutlined, NodeIndexOutlined, KeyOutlined, SafetyOutlined, SettingOutlined, ShopOutlined, TeamOutlined,
 } from '@ant-design/icons';
 
@@ -27,6 +27,7 @@ const menu = [
     label: 'Sell',
     children: [
       { key: 'register', label: 'Register', icon: <ShopOutlined />, path: REGISTER_PATH, permissions: [REGISTER_PERMISSION] },
+      { key: 'sales', label: 'Sales', icon: <FileTextOutlined />, path: '/sales', permissions: ['sale-list'] },
     ],
   },
   {
@@ -63,6 +64,7 @@ const menu = [
     label: 'Settings',
     children: [
       { key: 'locations', label: 'Locations', icon: <EnvironmentOutlined />, path: '/locations', permissions: ['location-list'] },
+      { key: 'terminals', label: 'Terminals', icon: <DesktopOutlined />, path: '/terminals', permissions: ['terminal-list'] },
       {
         key: 'administration',
         label: 'Administration',
@@ -97,6 +99,8 @@ export const detailRoutes = [
   { pattern: /^\/categories\/\d+$/, parent: '/categories', label: 'View Category' },
   { pattern: /^\/products\/\d+$/, parent: '/products', label: 'View Product' },
   { pattern: /^\/inventory\/documents\/\d+$/, parent: '/inventory/documents', label: 'Document' },
+  { pattern: /^\/terminals\/\d+$/, parent: '/terminals', label: 'View Terminal' },
+  { pattern: /^\/sales\/\d+$/, parent: '/sales', label: 'Sale' },
   // [make:module detail]
 ];
 

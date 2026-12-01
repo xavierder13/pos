@@ -5,7 +5,7 @@ import axios from '../../api/axiosInstance';
 // StockRow = { id, sku, barcode, name, unit, category: {id,name}|null, quantity, reorder_level, cost, active }
 // Movement = { id, product: {id,sku,name,unit}, location: {id,code,name}, quantity, balance_after, unit_cost,
 //              document: { id, number, type, reason, reference, supplier, user: {id,name} }, created_at }
-// Document = { id, number, type: receipt|adjustment|transfer|opening, location: {id,code,name}, to_location|null,
+// Document = { id, number, type: receipt|adjustment|transfer|opening|sale|refund (the last two by Sales, reference = invoice no.), location: {id,code,name}, to_location|null,
 //              reason, supplier, reference, note, user: {id,name}, lines_count?, movements?: [Movement], created_at }
 // - stock({ location_id, search, category_id, status: low|out|negative, page, per_page, sort: sku|name|quantity, order })
 //     → { data: [StockRow], meta: { current_page, per_page, total } }                       (inventory-list)
@@ -35,6 +35,8 @@ export const DOC_TYPES = {
   adjustment: { label: 'Adjustment', color: 'orange' },
   transfer: { label: 'Transfer', color: 'blue' },
   opening: { label: 'Opening', color: 'default' },
+  sale: { label: 'Sale', color: 'magenta' },
+  refund: { label: 'Refund', color: 'purple' },
 };
 
 export const ADJUST_REASONS = [

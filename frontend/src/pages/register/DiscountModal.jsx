@@ -21,7 +21,7 @@ const DiscountModal = ({ current, onApply, onClose }) => {
           <Button key={p} size="large" type={pct === p ? 'primary' : 'default'} onClick={() => setPct(p)}>{p}%</Button>
         ))}
       </div>
-      <InputNumber size="large" min={0} max={100} precision={2} suffix="%" value={pct} onChange={setPct}
+      <InputNumber size="large" min={0} max={99.99} precision={2} suffix="%" value={pct} onChange={setPct}
         placeholder="Other %" style={{ width: '100%' }} onPressEnter={() => pct && onApply(pct)} aria-label="Discount percent" />
     </Modal>
   );

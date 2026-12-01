@@ -5,20 +5,23 @@ namespace Database\Seeders;
 use App\Models\Category;
 use App\Models\Location;
 use App\Models\Product;
+use App\Models\Terminal;
 use App\Models\User;
 use App\Services\Inventory\InventoryService;
 use Illuminate\Database\Seeder;
 
 /**
- * Sample Philippine store data for development: 2 locations, categories, 17 products, opening stock.
- * Never run in production. `make seed-demo` (idempotent: skips when products already exist).
+ * Sample Philippine store data for development: 2 locations, categories, 17 products, opening stock,
+ * 2 tills at the main store. Never run in production. `make seed-demo` (idempotent: skips the catalog
+ * when products already exist; adds the tills to an older demo database that has none).
  */
 class DemoDataSeeder extends Seeder
 {
     public function run(InventoryService $inventory): void
     {
         if (Product::exists()) {
-            $this->command?->warn('Products already exist: demo data skipped.');
+            $this->tills();
+            $this->command?->warn('Products already exist: demo catalog skipped.');
 
             return;
         }
@@ -68,5 +71,17 @@ class DemoDataSeeder extends Seeder
         $userId = User::orderBy('id')->value('id');
         $inventory->opening(['location_id' => $store->id, 'note' => 'Demo opening stock', 'lines' => $storeLines], $userId);
         $inventory->opening(['location_id' => $warehouse->id, 'note' => 'Demo opening stock', 'lines' => $warehouseLines], $userId);
+        $this->tills();
+    }
+
+    // two tills at the main store (an older demo database gets them too)
+    private function tills(): void
+    {
+        $store = Location::where('code', 'MAIN')->first();
+        if (! $store || Terminal::exists()) {
+            return;
+        }
+        Terminal::create(['code' => 'T1', 'name' => 'Till 1', 'location_id' => $store->id, 'machine_id' => 'DEMO-MIN-0001', 'serial_no' => 'DEMO-SN-0001']);
+        Terminal::create(['code' => 'T2', 'name' => 'Till 2', 'location_id' => $store->id, 'machine_id' => 'DEMO-MIN-0002', 'serial_no' => 'DEMO-SN-0002']);
     }
 }

@@ -335,7 +335,7 @@
 
 .reg-actions {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
   padding: 12px 16px 8px;
   background: var(--surface-2);
@@ -459,3 +459,17 @@
 }
 .reg-location { min-width: 260px; }
 .reg-toolbar__count { color: var(--muted); font-size: 13px; margin-left: auto; }
+
+/* the SC/PWD holder on the ticket head */
+.reg-ticket__sc { margin-left: 8px; margin-inline-end: 0; }
+
+/* payment: card / e-wallet reference, a save error, the invoice number when done */
+.pay-reference { margin-bottom: 12px; }
+.pay-error { margin-bottom: 12px; }
+.pay-done__invoice {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.pay-done__invoice strong { color: var(--text); }
+.pay-tenders small { color: var(--muted); }

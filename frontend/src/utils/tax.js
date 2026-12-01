@@ -1,7 +1,6 @@
-// src/utils/tax.js — Philippine VAT (target market; pos-domain → areas/ph-compliance.md).
-// Prices are VAT-inclusive; each product has a tax class. Becomes a store setting later.
-
-export const VAT = { rate: 0.12, inclusive: true, label: 'VAT 12%' };
+// src/utils/tax.js — Philippine VAT classes (target market; pos-domain → areas/ph-compliance.md).
+// Prices are VAT-inclusive; each product has a tax class. The VAT rate itself comes from the API
+// (GET /register/catalog → vat_rate_bp; backend config/pos.php).
 
 export const TAX_CLASSES = {
   vatable: { label: 'VATable', color: 'blue' },

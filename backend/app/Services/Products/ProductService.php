@@ -4,6 +4,7 @@ namespace App\Services\Products;
 
 use App\Exceptions\BusinessRuleException;
 use App\Models\Product;
+use App\Models\SaleLine;
 use App\Models\StockMovement;
 use App\Support\ListSort;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -72,6 +73,9 @@ class ProductService
     {
         if (StockMovement::where('product_id', $product->id)->exists()) {
             throw new BusinessRuleException('This product has stock history: deactivate it instead of deleting it.');
+        }
+        if (SaleLine::where('product_id', $product->id)->exists()) {
+            throw new BusinessRuleException('This product has been sold: deactivate it instead of deleting it.');
         }
 
         $product->delete();

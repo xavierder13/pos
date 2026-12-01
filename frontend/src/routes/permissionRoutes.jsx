@@ -34,6 +34,10 @@ const StockIndex = lazy(() => import('../pages/inventory/StockIndex'));
 const StockDocumentIndex = lazy(() => import('../pages/inventory/DocumentIndex'));
 const StockDocumentView = lazy(() => import('../pages/inventory/DocumentView'));
 const StockMovementIndex = lazy(() => import('../pages/inventory/MovementIndex'));
+const TerminalIndex = lazy(() => import('../pages/terminals/TerminalIndex'));
+const TerminalView = lazy(() => import('../pages/terminals/TerminalView'));
+const SaleIndex = lazy(() => import('../pages/sales/SaleIndex'));
+const SaleView = lazy(() => import('../pages/sales/SaleView'));
 // [make:module imports]
 
 const permissionRoutes = [
@@ -68,6 +72,10 @@ const permissionRoutes = [
   { permissions: ['inventory-list'], path: '/inventory/documents/:id', element: <StockDocumentView /> },
   { permissions: ['inventory-list'], path: '/inventory/movements', element: <StockMovementIndex /> },
 
+  { permissions: ['terminal-list'], path: '/terminals', element: <TerminalIndex /> },
+  { permissions: ['terminal-list', 'terminal-edit'], path: '/terminals/:id', element: <TerminalView /> },
+  { permissions: ['sale-list'], path: '/sales', element: <SaleIndex /> },
+  { permissions: ['sale-list'], path: '/sales/:id', element: <SaleView /> },
   // [make:module routes] — `make module name=X` adds new modules above this line
 ];
 

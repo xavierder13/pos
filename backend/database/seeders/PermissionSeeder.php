@@ -23,6 +23,8 @@ class PermissionSeeder extends Seeder
         CategoryPermissionSeeder::class,
         ProductPermissionSeeder::class,
         InventoryPermissionSeeder::class,
+        TerminalPermissionSeeder::class,
+        SalePermissionSeeder::class,
         // [make:module seeders]
     ];
 

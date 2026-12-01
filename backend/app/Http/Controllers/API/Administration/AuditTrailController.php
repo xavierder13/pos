@@ -8,7 +8,9 @@ use App\Models\Category;
 use App\Models\Location;
 use App\Models\Product;
 use App\Models\Role;
+use App\Models\Sale;
 use App\Models\SessionSetting;
+use App\Models\Terminal;
 use App\Models\User;
 use App\Support\ListSort;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +30,8 @@ class AuditTrailController extends Controller
         Location::class => 'Location',
         Category::class => 'Category',
         Product::class => 'Product',
+        Terminal::class => 'Terminal',
+        Sale::class => 'Sale',
         // [make:module records]
     ];
 

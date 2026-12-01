@@ -16,7 +16,9 @@ use App\Http\Controllers\API\NotificationController;
 use App\Http\Controllers\API\PasswordResetController;
 use App\Http\Controllers\API\Products\ProductController;
 use App\Http\Controllers\API\Register\RegisterCatalogController;
+use App\Http\Controllers\API\Sales\SaleController;
 use App\Http\Controllers\API\Storefront\StorefrontController;
+use App\Http\Controllers\API\Terminals\TerminalController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -165,6 +167,24 @@ Route::middleware(['auth:sanctum', 'session.activity', 'password.change'])->grou
 
     // ── Register (the sell screen's data) ───────────────────────
     Route::get('/register/catalog', RegisterCatalogController::class)->middleware('permission:register-use')->name('register.catalog');
+
+    // ── Terminals (make:module) ─────────────────────────────────────
+    Route::prefix('terminals')->name('terminals.')->controller(TerminalController::class)->group(function () {
+        // the register and the sales list pick terminals too
+        Route::get('/', 'index')->middleware('permission:terminal-list|register-use|sale-list')->name('index');
+        Route::post('/', 'store')->middleware('permission:terminal-create')->name('store');
+        Route::get('/{terminal}', 'show')->middleware('permission:terminal-list|terminal-edit')->name('show');
+        Route::put('/{terminal}', 'update')->middleware('permission:terminal-edit')->name('update');
+        Route::delete('/{terminal}', 'destroy')->middleware('permission:terminal-delete')->name('destroy');
+    });
+
+    // ── Sales (register sales, refunds) ──────────────────────────
+    Route::prefix('sales')->name('sales.')->controller(SaleController::class)->group(function () {
+        Route::get('/', 'index')->middleware('permission:sale-list')->name('index');
+        Route::post('/', 'store')->middleware('permission:register-use')->name('store');
+        Route::get('/{sale}', 'show')->middleware('permission:sale-list')->name('show');
+        Route::post('/{sale}/refunds', 'refund')->middleware('permission:sale-refund')->name('refund');
+    });
 
     // [make:module routes] — `php artisan make:module` adds new modules' routes above this line
 });

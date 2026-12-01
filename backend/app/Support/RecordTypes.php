@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Category;
 use App\Models\Location;
 use App\Models\Product;
+use App\Models\Terminal;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -31,6 +32,7 @@ final class RecordTypes
         'location' => ['model' => Location::class, 'label' => 'Location', 'link' => '/locations/{id}', 'title' => 'name', 'approvals' => true],
         'category' => ['model' => Category::class, 'label' => 'Category', 'link' => '/categories/{id}', 'title' => 'name', 'approvals' => true],
         'product' => ['model' => Product::class, 'label' => 'Product', 'link' => '/products/{id}', 'title' => 'name', 'approvals' => true],
+        'terminal' => ['model' => Terminal::class, 'label' => 'Terminal', 'link' => '/terminals/{id}', 'title' => 'name', 'approvals' => false],
         // [make:module record-types]
     ];
 
