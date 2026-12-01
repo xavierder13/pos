@@ -20,3 +20,41 @@ on the `legacy-master` branch.
 Root `CLAUDE.md` is loaded every session, so it only routes (~4 KB). Procedures and domain rules are skills
 (only their descriptions cost tokens until used); review/testing run in agents (own context). Modelled on
 hris-workspace, minus its always-loaded 24 KB CLAUDE.md and the 110 KB roadmap.
+
+## D5 · Voids only while the shift is open; afterwards a return (2026-12-01)
+A void keeps the sale's amounts and number (status `voided`, reason, who) and puts stock back, but only before
+the shift's Z reading: once a Z is printed its totals must not change. Later corrections are returns (new
+numbered documents, `MAIN01-R…`), so the BIR journal never loses a document.
+
+## D6 · The server prices every sale; the register previews with the same code (2026-12-01)
+POST /sales carries product ids and quantities only. `SaleCalculator` (PHP) and `utils/saleMath.js` are line-for-
+line twins (largest-remainder allocation, BigInt in JS) checked by `SaleCalculatorTest`. Senior/PWD amounts are
+rounded once per group (VAT-removed vatable lines; other eligible lines) then spread over the lines, the same
+"round once" rule as the % discount and VAT.
+
+## D7 · Store timezone for reports (2026-12-01)
+Timestamps stay UTC; reports, date filters and "today" use `config('app.store_timezone')` (Asia/Manila, no DST),
+via `Services\Sales\LocalDay` (fixed-offset SQL for MySQL and SQLite).
+
+## D8 · Manager override by POS PIN (2026-12-01)
+A supervisor types their own PIN at the till; the server finds the user by PIN (hashed, unique per user,
+set with the password on My Profile), checks they hold the permission, and records them in `approved_by`.
+Wrong PINs are rate-limited per cashier. Chosen over a second sign-in: one field, no session switch.
+
+## D9 · Offline sales go to an outbox, numbered when synced (2026-12-01)
+Gap-free invoice numbers are allocated by the server, so an offline sale has no invoice until it is sent;
+the cashier sees "saved offline" and reprints the invoice after sync. The outbox (IndexedDB, Dexie) resends
+the exact payload with its ULID (idempotent); a refusal is kept for a supervisor, never silently dropped.
+The server still prices the sale at sync time (D6): a price change while offline can make it refuse.
+
+## D10 · Lots and serials are caches beside the ledger (2026-12-01)
+`stock_movements` stays the truth: a tracked product's movement names its lot (`lot_id`) or `serials`, and
+`stock_lots` / `stock_serials` are updated in the same transaction (like `stock_levels`). Sales take lots
+first-expiry-first-out and may still sell beyond them (a piece without a lot, flagged), so the till never stops;
+each sale line records what it took, and voids / returns put back exactly that.
+
+## D11 · Printing through a local agent, not a browser extension (2026-12-01)
+A web page can't reach a USB / network receipt printer or kick a drawer. A tiny dependency-free Node agent on the
+till (127.0.0.1, origin allow-list) receives plain receipt text and sends ESC/POS. The register keeps the
+browser print dialog as the default and as the fallback, so a till without the agent still prints.
+

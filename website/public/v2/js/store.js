@@ -149,7 +149,9 @@
   // ── load: live, else the snapshot ───────────────────────
   const load = async () => {
     $('[data-shelf]').innerHTML = '<div class="skeleton"></div>'.repeat(4);
-    const api = document.querySelector('meta[name="storefront-api"]')?.content;
+    // a "localhost" API means "the machine serving this page": opened from a phone on the LAN, use its host
+    const api = document.querySelector('meta[name="storefront-api"]')?.content
+      .replace('//localhost', `//${window.location.hostname || 'localhost'}`);
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 5000);

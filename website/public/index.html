@@ -30,7 +30,7 @@
         <a href="#faq">FAQ</a>
       </nav>
       <div class="nav__cta">
-        <a class="btn btn--ghost" href="http://localhost:5210/login">Log in</a>
+        <a class="btn btn--ghost" href="http://localhost:5210/login" data-app-link>Log in</a>
         <a class="btn btn--primary" href="#demo">Book a demo</a>
       </div>
       <button class="nav__toggle" type="button" aria-label="Open menu" aria-expanded="false" data-nav-toggle>
@@ -426,7 +426,7 @@
       </div>
       <nav aria-label="Product">
         <h4>Product</h4>
-        <a href="#features">Features</a><a href="#inventory">Inventory</a><a href="#pricing">Pricing</a><a href="http://localhost:5210/login">Log in</a>
+        <a href="#features">Features</a><a href="#inventory">Inventory</a><a href="#pricing">Pricing</a><a href="http://localhost:5210/login" data-app-link>Log in</a>
       </nav>
       <nav aria-label="Industries">
         <h4>Industries</h4>
@@ -444,5 +444,9 @@
   </footer>
 
   <script src="js/site.js" defer></script>
+  <script>
+    // "Log in" points at the dev app on the machine serving this page (works from other devices on the LAN)
+    document.querySelectorAll('[data-app-link]').forEach((a) => { a.href = a.href.replace('//localhost', `//${location.hostname || 'localhost'}`); });
+  </script>
 </body>
 </html>

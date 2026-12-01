@@ -5,7 +5,9 @@ namespace App\Http\Controllers\API\Inventory;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Inventory\StockDocumentRequest;
 use App\Http\Resources\Inventory\StockDocumentResource;
+use App\Http\Resources\Inventory\StockLotResource;
 use App\Http\Resources\Inventory\StockMovementResource;
+use App\Http\Resources\Inventory\StockSerialResource;
 use App\Models\Product;
 use App\Models\StockDocument;
 use App\Models\StockLevel;
@@ -75,7 +77,7 @@ class InventoryController extends Controller
         $filters = $request->validate([
             'product_id' => ['nullable', 'integer'],
             'location_id' => ['nullable', 'integer'],
-            'type' => ['nullable', 'in:receipt,adjustment,transfer,opening'],
+            'type' => ['nullable', 'in:receipt,adjustment,transfer,opening,sale,return,void'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
@@ -88,9 +90,10 @@ class InventoryController extends Controller
     public function documents(Request $request): AnonymousResourceCollection
     {
         $filters = $request->validate([
-            'type' => ['nullable', 'in:receipt,adjustment,transfer,opening'],
+            'type' => ['nullable', 'in:receipt,adjustment,transfer,opening,sale,return,void'],
             'location_id' => ['nullable', 'integer'],
             'search' => ['nullable', 'string', 'max:100'],
+            'supplier_id' => ['nullable', 'integer'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -102,6 +105,35 @@ class InventoryController extends Controller
     public function document(StockDocument $document): StockDocumentResource
     {
         return new StockDocumentResource($this->inventory->document($document));
+    }
+
+    // GET /inventory/lots?product_id=&location_id=&expiring_within=<days>&search=&page=&per_page=
+    //   lots holding stock, soonest expiry first (expiring_within: expired + expiring in that many days)
+    public function lots(Request $request): AnonymousResourceCollection
+    {
+        $filters = $request->validate([
+            'product_id' => ['nullable', 'integer'],
+            'location_id' => ['nullable', 'integer'],
+            'expiring_within' => ['nullable', 'integer', 'min:0', 'max:3650'],
+            'search' => ['nullable', 'string', 'max:100'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        return StockLotResource::collection($this->inventory->lots($filters));
+    }
+
+    // GET /inventory/serials?search=&product_id=&location_id=&status=in_stock|sold|out&page=&per_page=
+    public function serials(Request $request): AnonymousResourceCollection
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'product_id' => ['nullable', 'integer'],
+            'location_id' => ['nullable', 'integer'],
+            'status' => ['nullable', 'in:in_stock,sold,out'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        return StockSerialResource::collection($this->inventory->serials($filters));
     }
 
     public function receive(StockDocumentRequest $request): JsonResponse

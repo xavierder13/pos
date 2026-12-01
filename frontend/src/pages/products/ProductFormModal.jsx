@@ -1,5 +1,6 @@
 // src/pages/products/ProductFormModal.jsx — add / edit a product. record: null = closed, {} = add, a record = edit.
-// Price and cost are typed in pesos and sent as integer centavos (MoneyInput).
+// Price and cost are typed in pesos and sent as integer centavos (MoneyInput). "Options" sets the variant parent
+// (one level) and the modifier groups offered at the till.
 
 import { useState } from 'react';
 import { App, Col, Divider, Form, Input, InputNumber, Modal, Row, Select, Switch } from 'antd';
@@ -7,28 +8,33 @@ import { BarcodeOutlined } from '@ant-design/icons';
 import productApi from '../../services/products/productApi';
 import useModalForm from '../../hooks/useModalForm';
 import useCategoryOptions from '../../hooks/useCategoryOptions';
+import useModifierGroupOptions from '../../hooks/useModifierGroupOptions';
+import ProductPicker from '../../components/inputs/ProductPicker';
 import MoneyInput from '../../components/inputs/MoneyInput';
 import handleApiError from '../../utils/handleApiError';
 import applyFormErrors from '../../utils/formErrors';
 import { TAX_CLASS_OPTIONS } from '../../utils/tax';
 import { UNITS } from '../../utils/quantity';
 
-const FIELDS = ['sku', 'barcode', 'name', 'description', 'category_id', 'unit', 'price', 'cost', 'tax_class',
-  'sc_pwd_eligible', 'track_stock', 'reorder_level', 'active'];
+const FIELDS = ['sku', 'barcode', 'name', 'description', 'category_id', 'parent_id', 'variant_name', 'modifier_group_ids', 'unit', 'price', 'cost', 'tax_class',
+  'sc_pwd_eligible', 'track_stock', 'tracking', 'reorder_level', 'active'];
 
 const ProductFormModal = ({ record, onClose, onSaved }) => {
   const { message } = App.useApp();
   const { form, modalProps, formProps } = useModalForm();
   const categories = useCategoryOptions();
+  const modifierGroups = useModifierGroupOptions();
   const [saving, setSaving] = useState(false);
   const isEdit = !!record?.id;
   const tracked = Form.useWatch('track_stock', form);
+  const parentId = Form.useWatch('parent_id', form);
 
   const save = async () => {
     try {
       const values = await form.validateFields();
       setSaving(true);
-      const { data } = isEdit ? await productApi.update(record.id, values) : await productApi.create(values);
+      const payload = { ...values, parent_id: values.parent_id ?? null, variant_name: values.parent_id ? values.variant_name : null, modifier_group_ids: values.modifier_group_ids ?? [] };
+      const { data } = isEdit ? await productApi.update(record.id, payload) : await productApi.create(payload);
       message.success(isEdit ? 'Product updated.' : 'Product added.');
       onSaved(data.data);
     } catch (error) {
@@ -44,7 +50,7 @@ const ProductFormModal = ({ record, onClose, onSaved }) => {
       <Form {...formProps} layout="vertical" disabled={saving}
         initialValues={isEdit
           ? Object.fromEntries(FIELDS.map((f) => [f, record[f]]))
-          : { unit: 'pc', tax_class: 'vatable', track_stock: true, sc_pwd_eligible: false, reorder_level: 0, active: true }}>
+          : { unit: 'pc', tax_class: 'vatable', track_stock: true, tracking: 'none', sc_pwd_eligible: false, reorder_level: 0, active: true }}>
         <Row gutter={12}>
           <Col xs={24} sm={14}>
             <Form.Item name="name" label="Name" rules={[{ required: true, message: 'Enter the name.' }]}>
@@ -98,11 +104,35 @@ const ProductFormModal = ({ record, onClose, onSaved }) => {
           </Col>
         </Row>
 
+        <Divider titlePlacement="start" plain>Options</Divider>
+        <Row gutter={12}>
+          <Col xs={24} sm={12}>
+            <Form.Item name="parent_id" label="Variant of" tooltip="Sizes / colours: each variant is its own product (SKU, price, stock); the register shows the main product and asks which one">
+              <ProductPicker trackedOnly={false} allowClear placeholder={record?.parent ? `${record.parent.sku} · ${record.parent.name}` : 'Not a variant'} />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={12}>
+            <Form.Item name="variant_name" label="Variant name" rules={[{ required: !!parentId, message: 'e.g. Large or Red.' }]}>
+              <Input maxLength={100} disabled={!parentId || saving} placeholder="e.g. Large" />
+            </Form.Item>
+          </Col>
+          <Col xs={24}>
+            <Form.Item name="modifier_group_ids" label="Modifier groups" tooltip="Options asked at the till, e.g. Size, Add-ons, Sugar level (Catalog → Modifiers)">
+              <Select mode="multiple" allowClear options={modifierGroups} placeholder="None" optionFilterProp="label" />
+            </Form.Item>
+          </Col>
+        </Row>
+
         <Divider titlePlacement="start" plain>Stock</Divider>
         <Row gutter={12}>
           <Col xs={12} sm={8}>
             <Form.Item name="track_stock" label="Track stock" valuePropName="checked" tooltip="Off for services (delivery, gift wrapping)">
               <Switch />
+            </Form.Item>
+          </Col>
+          <Col xs={12} sm={8}>
+            <Form.Item name="tracking" label="Lots / serials" tooltip="Batch & expiry: lot numbers, sold first-expiry-first-out. Serial numbers: one per unit, scanned at the till. Change only while the product has no stock.">
+              <Select disabled={!tracked || saving} options={[{ value: 'none', label: 'Not tracked' }, { value: 'batch', label: 'Batch & expiry' }, { value: 'serial', label: 'Serial numbers' }]} />
             </Form.Item>
           </Col>
           <Col xs={12} sm={8}>

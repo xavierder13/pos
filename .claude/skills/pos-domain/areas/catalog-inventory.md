@@ -17,11 +17,30 @@
   (receive / adjust / transfer with product lines), inputs in `components/inputs/` (MoneyInput,
   LocationSelect, ProductPicker). Demo data: `make seed-demo`.
 
+- Since 2026-12-01: sales post `sale` (SAL), returns `return` (RTN, restocked lines only), voids `void` (VOD) via
+  `InventoryService::postSystem()` (negative allowed, untracked products skipped, product ids locked in order).
+- Suppliers (`supplier-*`); purchase orders (`purchase-order-list|create|edit|receive`): draft (editable) →
+  ordered → partial → received, or cancelled before receiving; each delivery is a stock receipt linked by
+  `purchase_order_id` / `supplier_id` (unit cost → product cost).
+- Stock counts (`inventory-count`): a sheet per location (expected = on hand when made); posting adjusts each
+  counted line to the count against on hand AT POSTING (one ADJ, reason `count`); blank lines untouched.
+
+- Variants: `products.parent_id` + `variant_name`, one level; each variant its own SKU / price / stock; the
+  parent groups them on the register and is not sold while it has active variants.
+- Modifier groups (`modifier-group-*`, Catalog → Modifiers): options with a price delta, min / max picks,
+  attached to products (`modifier_group_product`); options don't touch stock.
+- Register catalog over `app.register_catalog_limit` (env `REGISTER_CATALOG_LIMIT`, 2000): not loaded;
+  `GET /register/products` searches (exact barcode / SKU first).
+
+- Lots & serials (`products.tracking` none | batch | serial; change only with no stock): batch lines carry
+  `lot_no` (+ `expiry_date` in); out without a lot = FEFO; serial lines carry one serial per unit. Caches
+  `stock_lots` / `stock_serials` beside the ledger (D10), written by `TrackingService` from
+  `InventoryService::moveLine()`. Sales record `sale_lines.lots` / `serials`; voids and returns put back
+  exactly those. Counts skip serial products; a batch surplus goes to lot `COUNT`, a shortfall FEFO.
+
 ## Still to build
 
-- Variants (size/colour) and F&B modifiers; batch/expiry and serials (opt-in per product).
-- Suppliers → purchase orders → receiving against a PO; stock counts (count sheet → variance adjustment).
-- Sales deducting stock (a `sale` document type) and refunds restocking.
+- Barcode / shelf label printing.
 
 ## Traps
 

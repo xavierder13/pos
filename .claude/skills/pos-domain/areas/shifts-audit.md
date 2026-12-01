@@ -1,13 +1,13 @@
 # Shifts, cash drawer & audit
 
-**Current state:** not built. Activity log (spatie) and the audit-trail page exist from the starter.
-
-## Model to build
-
-- `shifts`: terminal, cashier, opened_at/closed_at, opening float, expected cash (computed), counted
-  cash, difference, notes. One open shift per terminal; selling requires an open shift.
-- `cash_movements`: pay-in / pay-out / no-sale open, with reason and user.
-- X report (mid-shift, read-only) and Z report (closes the shift, frozen numbers).
+**Current state** (built 2026-12-01): `shifts` (terminal, opened by, float, status, closed_by, expected /
+counted / difference, `z_number`, frozen `summary`) and `cash_movements` (pay_in | pay_out + reason).
+`ShiftService`: one open shift per terminal (terminal row locked), pay-outs can't exceed expected cash,
+`report()` = X (live) or the frozen Z. Expected cash = float + cash applied on sales − cash refunds + pay-ins −
+pay-outs (voided sales excluded). Z numbers per terminal (`next_z_no`). Grand totals: the terminal's
+`grand_total` only grows (every completed sale, voids included, reported apart); a reading's beginning =
+ending − its shift's sales. Permissions `shift-use` (till), `shift-list` (back office). Logged in the
+activity log (Shifts).
 
 ## Rules
 

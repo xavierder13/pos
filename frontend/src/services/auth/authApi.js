@@ -12,7 +12,9 @@ import { PASSIVE_HEADERS } from '../../utils/session';
 // - logout() → { message }
 // - forgotPassword({ email }) → { message } (same answer whether or not the email exists)
 // - resetPassword({ token, email, password, password_confirmation }) → { message }; 422 bad / expired link
-// - updateProfile({ name, current_password?, password?, password_confirmation? })
+// - updateProfile({ name, current_password?, password?, password_confirmation?, pos_pin?, pos_pin_confirmation?, clear_pos_pin? })
+//     pos_pin: 4–8 digits, needs current_password, must not match another user's (manager override at the till);
+//     the response's user carries has_pos_pin (the PIN itself is never returned)
 //     → { message, user, user_roles, user_permissions }; a new password signs out
 //     the other sessions
 const authApi = {

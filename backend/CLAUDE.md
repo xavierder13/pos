@@ -38,7 +38,9 @@ app/Http/Requests/<Module>/*Request.php              validation (authorize() tru
 app/Http/Resources/<Module>/*Resource.php            response shape
 app/Services/<Module>/*Service.php                   business logic, DB::transaction, BusinessRuleException
 app/Models/                                          Eloquent models (Role extends spatie's, audited)
-app/Support/Rbac.php, ListSort.php                   constants, server-side column sort
+app/Support/Rbac.php, ListSort.php, Money.php        constants, server-side column sort, integer money (bcmath, allocate)
+app/Services/Sales/SaleCalculator.php                 the sale maths (twin of frontend utils/saleMath.js: change both)
+app/Services/Sales/LocalDay.php                       store-timezone days for reports / date filters
 database/seeders/<Module>PermissionSeeder.php        the only source of permission names
 routes/api.php                                       every route, grouped per module
 ```

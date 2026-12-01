@@ -4,6 +4,7 @@ namespace App\Services\Products;
 
 use App\Exceptions\BusinessRuleException;
 use App\Models\Product;
+use App\Models\SaleLine;
 use App\Models\StockMovement;
 use App\Support\ListSort;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -31,7 +32,9 @@ class ProductService
     public function query(array $filters): Builder
     {
         $query = Product::query()
-            ->with('category:id,name')
+            ->with(['category:id,name', 'parent:id,name'])
+            ->withCount('variants')
+            ->when($filters['parent_id'] ?? null, fn ($q, $id) => $q->where('parent_id', $id))
             ->withSum('stockLevels as on_hand', 'quantity')
             ->when($filters['search'] ?? null, fn ($q, $search) => $q->where(
                 fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('sku', 'like', "%{$search}%")->orWhere('barcode', $search),
@@ -48,7 +51,15 @@ class ProductService
      */
     public function create(array $data): Product
     {
-        return DB::transaction(fn () => $this->find(Product::create($data)));
+        return DB::transaction(function () use ($data) {
+            if (array_key_exists('track_stock', $data) && ! $data['track_stock']) {
+                $data['tracking'] = 'none';
+            }
+            $product = Product::create($data);
+            $this->syncGroups($product, $data);
+
+            return $this->find($product);
+        });
     }
 
     /**
@@ -57,7 +68,14 @@ class ProductService
     public function update(Product $product, array $data): Product
     {
         return DB::transaction(function () use ($product, $data) {
+            if (isset($data['tracking']) && $data['tracking'] !== $product->tracking && $product->stockLevels()->where('quantity', '!=', 0)->exists()) {
+                throw new BusinessRuleException('Change lot / serial tracking only when the product has no stock anywhere.');
+            }
+            if (! empty($data['parent_id']) && $product->variants()->exists()) {
+                throw new BusinessRuleException('This product has variants of its own: it can\'t become a variant.');
+            }
             $product->update($data);
+            $this->syncGroups($product, $data);
 
             return $this->find($product);
         });
@@ -65,12 +83,27 @@ class ProductService
 
     public function find(Product $product): Product
     {
-        return $product->load('category:id,name')->loadSum('stockLevels as on_hand', 'quantity');
+        return $product->load(['category:id,name', 'parent:id,sku,name', 'modifierGroups:id,name',
+            'variants' => fn ($q) => $q->select('id', 'parent_id', 'sku', 'name', 'variant_name', 'price', 'active')->orderBy('variant_name')])
+            ->loadSum('stockLevels as on_hand', 'quantity');
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function syncGroups(Product $product, array $data): void
+    {
+        if (array_key_exists('modifier_group_ids', $data)) {
+            $product->modifierGroups()->sync(collect($data['modifier_group_ids'])->values()->mapWithKeys(fn ($id, $i) => [$id => ['sort' => $i]])->all());
+        }
     }
 
     public function delete(Product $product): void
     {
-        if (StockMovement::where('product_id', $product->id)->exists()) {
+        if ($product->variants()->exists()) {
+            throw new BusinessRuleException('This product has variants: delete or move them first.');
+        }
+        if (StockMovement::where('product_id', $product->id)->exists() || SaleLine::where('product_id', $product->id)->exists()) {
             throw new BusinessRuleException('This product has stock history: deactivate it instead of deleting it.');
         }
 

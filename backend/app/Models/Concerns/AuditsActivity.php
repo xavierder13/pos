@@ -19,7 +19,7 @@ trait AuditsActivity
 {
     use LogsActivity;
 
-    private const AUDIT_NEVER = ['password', 'remember_token', 'created_at', 'updated_at'];
+    private const AUDIT_NEVER = ['password', 'remember_token', 'pos_pin', 'created_at', 'updated_at'];
 
     public function getActivitylogOptions(): LogOptions
     {

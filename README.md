@@ -29,7 +29,7 @@ make setup                                    # build, start, migrate, seed
 
 Options: `--dir <parent>` · `--port-base 8xx0` · `--up` (also runs `make setup`) · `--no-git`.
 
-Sign in as `admin@example.com` with the `SEED_ADMIN_PASSWORD` from `backend/.env`.
+Sign in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` from `backend/.env`.
 
 ### Ports (one block per project)
 

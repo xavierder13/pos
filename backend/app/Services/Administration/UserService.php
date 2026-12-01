@@ -6,6 +6,7 @@ use App\Exceptions\BusinessRuleException;
 use App\Models\Role;
 use App\Models\User;
 use App\Notifications\RoleAssignedNotification;
+use App\Services\Sales\ManagerOverride;
 use App\Support\Audit;
 use App\Support\ListSort;
 use App\Support\Rbac;
@@ -13,6 +14,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class UserService
@@ -132,6 +134,18 @@ class UserService
      *
      * @param  array{name: string, password?: string|null}  $data
      */
+    public function clearPosPin(User $user): void
+    {
+        if ($user->pos_pin === null) {
+            throw new BusinessRuleException("{$user->name} has no POS PIN.");
+        }
+        $user->forceFill(['pos_pin' => null])->save();
+        Audit::record($user, 'updated', ['pos_pin' => 'removed'], ['pos_pin' => 'set']);   // never the PIN itself
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
     public function updateProfile(User $user, array $data): User
     {
         $user->name = $data['name'];
@@ -139,6 +153,14 @@ class UserService
             $user->password = $data['password'];
             // "Require password change at next sign-in" done
             $user->must_change_password = false;
+        }
+        if (! empty($data['pos_pin'])) {
+            if (ManagerOverride::pinTaken($data['pos_pin'], $user->id)) {
+                throw new BusinessRuleException('Choose another PIN.');
+            }
+            $user->pos_pin = Hash::make($data['pos_pin']);
+        } elseif (! empty($data['clear_pos_pin'])) {
+            $user->pos_pin = null;
         }
         $passwordChanged = $user->isDirty('password');
         $user->save();

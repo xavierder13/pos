@@ -3,25 +3,77 @@
 namespace Database\Seeders;
 
 use App\Models\Category;
+use App\Models\Customer;
 use App\Models\Location;
+use App\Models\ModifierGroup;
 use App\Models\Product;
+use App\Models\StoreSetting;
+use App\Models\Supplier;
+use App\Models\Terminal;
 use App\Models\User;
 use App\Services\Inventory\InventoryService;
 use Illuminate\Database\Seeder;
 
 /**
- * Sample Philippine store data for development: 2 locations, categories, 17 products, opening stock.
- * Never run in production. `make seed-demo` (idempotent: skips when products already exist).
+ * Sample Philippine store data for development: 2 locations, categories, 17 products, opening stock,
+ * then (each part only when missing) a till, suppliers, customers and the store's invoice header.
+ * Never run in production. `make seed-demo` (idempotent: every part skips when its data exists).
  */
 class DemoDataSeeder extends Seeder
 {
     public function run(InventoryService $inventory): void
     {
         if (Product::exists()) {
-            $this->command?->warn('Products already exist: demo data skipped.');
-
-            return;
+            $this->command?->warn('Products already exist: demo catalog skipped.');
+        } else {
+            $this->catalog($inventory);
         }
+        $this->sellingSetup();
+    }
+
+    // a till at the main store, suppliers, customers, and the business on the invoice
+    private function sellingSetup(): void
+    {
+        $store = Location::where('type', 'store')->orderBy('id')->first();
+        if ($store && ! Terminal::exists()) {
+            Terminal::create(['code' => 'MAIN01', 'name' => 'Front Counter', 'location_id' => $store->id, 'machine_id' => 'DEMO-MIN-0001', 'serial_no' => 'DEMO-SN-0001']);
+        }
+        if (! Supplier::exists()) {
+            foreach ([
+                ['SUP-000001', 'Luzon Dairy Supply', 'Maria Reyes', '0917 555 0101', 30],
+                ['SUP-000002', 'Bulacan Rice Traders', 'Jun dela Cruz', '0918 555 0202', 15],
+                ['SUP-000003', 'Metro Household Distributors', 'Grace Tan', '02 8555 0303', 30],
+            ] as [$code, $name, $contact, $phone, $terms]) {
+                Supplier::create(['code' => $code, 'name' => $name, 'contact_person' => $contact, 'phone' => $phone, 'payment_terms' => $terms]);
+            }
+        }
+        if (! Customer::exists()) {
+            foreach ([
+                ['CUS-000001', 'Ana Santos', '0917 123 4567', null, null],
+                ['CUS-000002', 'Lolo Ben Garcia', '0928 765 4321', 'senior', 'QC-SC-2041'],
+                ['CUS-000003', 'Carlo Mendoza', '0939 222 3333', 'pwd', 'PWD-NCR-1188'],
+            ] as [$code, $name, $phone, $type, $id]) {
+                Customer::create(['code' => $code, 'name' => $name, 'phone' => $phone, 'sc_pwd_type' => $type, 'sc_pwd_id' => $id]);
+            }
+        }
+        if (! ModifierGroup::exists()) {
+            $size = ModifierGroup::create(['name' => 'Size', 'min_select' => 1, 'max_select' => 1]);
+            $size->modifiers()->createMany([['name' => 'Regular (12 oz)', 'price' => 0, 'sort' => 0], ['name' => 'Large (16 oz)', 'price' => 2000, 'sort' => 1]]);
+            $addons = ModifierGroup::create(['name' => 'Add-ons', 'min_select' => 0, 'max_select' => 0]);
+            $addons->modifiers()->createMany([['name' => 'Extra shot', 'price' => 3000, 'sort' => 0], ['name' => 'Oat milk', 'price' => 2500, 'sort' => 1], ['name' => 'Less sugar', 'price' => 0, 'sort' => 2]]);
+            Product::whereIn('sku', ['DRK-001', 'DRK-002'])->get()->each(fn ($p) => $p->modifierGroups()->sync([$size->id => ['sort' => 0], $addons->id => ['sort' => 1]]));
+            Product::where('sku', 'DRK-003')->get()->each(fn ($p) => $p->modifierGroups()->sync([$size->id => ['sort' => 0]]));
+        }
+        $settings = StoreSetting::current();
+        if ($settings->business_name === 'My Store') {
+            $settings->update(['business_name' => 'Suki Corner Trading', 'trade_name' => 'Suki Corner Café & Grocery',
+                'address' => 'Quezon City, Metro Manila', 'tin' => '000-000-000', 'branch_code' => '000',
+                'loyalty_enabled' => true, 'receipt_footer' => 'Salamat po! Balik po kayo.']);
+        }
+    }
+
+    private function catalog(InventoryService $inventory): void
+    {
 
         $store = Location::create(['code' => 'MAIN', 'name' => 'Main Store', 'type' => 'store', 'address' => 'Quezon City']);
         $warehouse = Location::create(['code' => 'WH1', 'name' => 'Warehouse', 'type' => 'warehouse', 'address' => 'Valenzuela City']);

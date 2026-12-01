@@ -5,10 +5,16 @@ namespace App\Http\Controllers\API\Administration;
 use App\Http\Controllers\Controller;
 use App\Models\ApprovalFlow;
 use App\Models\Category;
+use App\Models\Customer;
 use App\Models\Location;
+use App\Models\ModifierGroup;
 use App\Models\Product;
+use App\Models\PurchaseOrder;
 use App\Models\Role;
 use App\Models\SessionSetting;
+use App\Models\StoreSetting;
+use App\Models\Supplier;
+use App\Models\Terminal;
 use App\Models\User;
 use App\Support\ListSort;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +34,12 @@ class AuditTrailController extends Controller
         Location::class => 'Location',
         Category::class => 'Category',
         Product::class => 'Product',
+        Terminal::class => 'Terminal',
+        Customer::class => 'Customer',
+        Supplier::class => 'Supplier',
+        StoreSetting::class => 'Store Settings',
+        PurchaseOrder::class => 'Purchase Order',
+        ModifierGroup::class => 'Modifier Group',
         // [make:module records]
     ];
 

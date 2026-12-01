@@ -3,8 +3,13 @@
 namespace App\Support;
 
 use App\Models\Category;
+use App\Models\Customer;
 use App\Models\Location;
+use App\Models\ModifierGroup;
 use App\Models\Product;
+use App\Models\PurchaseOrder;
+use App\Models\Supplier;
+use App\Models\Terminal;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -31,6 +36,11 @@ final class RecordTypes
         'location' => ['model' => Location::class, 'label' => 'Location', 'link' => '/locations/{id}', 'title' => 'name', 'approvals' => true],
         'category' => ['model' => Category::class, 'label' => 'Category', 'link' => '/categories/{id}', 'title' => 'name', 'approvals' => true],
         'product' => ['model' => Product::class, 'label' => 'Product', 'link' => '/products/{id}', 'title' => 'name', 'approvals' => true],
+        'terminal' => ['model' => Terminal::class, 'label' => 'Terminal', 'link' => '/terminals/{id}', 'title' => 'name', 'approvals' => true],
+        'customer' => ['model' => Customer::class, 'label' => 'Customer', 'link' => '/customers/{id}', 'title' => 'name', 'approvals' => true],
+        'supplier' => ['model' => Supplier::class, 'label' => 'Supplier', 'link' => '/suppliers/{id}', 'title' => 'name', 'approvals' => true],
+        'purchase-order' => ['model' => PurchaseOrder::class, 'label' => 'Purchase Order', 'link' => '/purchasing/orders/{id}', 'title' => 'number', 'approvals' => true],
+        'modifier-group' => ['model' => ModifierGroup::class, 'label' => 'Modifier Group', 'link' => '/modifier-groups/{id}', 'title' => 'name', 'approvals' => true],
         // [make:module record-types]
     ];
 

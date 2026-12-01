@@ -496,3 +496,16 @@ button:focus-visible,
 .low-list li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .low-list small { color: var(--muted); font-size: 12px; }
 .low-list .money { font-weight: 700; min-width: 64px; text-align: right; }
+
+/* small secondary text under a table cell's main value */
+.muted-sm { color: var(--muted); font-size: 12px; }
+
+/* dashboard: today's payments + top products side by side */
+.today-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.today-grid__title { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+@media (max-width: 640px) { .today-grid { grid-template-columns: 1fr; } }
+
+/* store settings: the e-wallet QR preview */
+.qr-setting { display: flex; gap: 16px; align-items: flex-start; }
+.qr-setting__img, .qr-setting__empty { width: 128px; height: 128px; border: 1px solid var(--border); border-radius: 8px; object-fit: contain; background: #fff; }
+.qr-setting__empty { display: flex; align-items: center; justify-content: center; font-size: 40px; color: var(--faint); }

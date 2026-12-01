@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
 
 /**
- * Inventory: see stock + the ledger (list), and the three postings.
+ * Inventory: see stock + the ledger (list), the three postings, and stock counts (count).
  */
 class InventoryPermissionSeeder extends Seeder
 {
@@ -21,6 +21,7 @@ class InventoryPermissionSeeder extends Seeder
             'inventory-receive',
             'inventory-adjust',
             'inventory-transfer',
+            'inventory-count',
         ];
     }
 

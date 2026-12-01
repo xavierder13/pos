@@ -85,7 +85,7 @@ class AuthController extends Controller
     private function payload(User $user): array
     {
         return [
-            'user' => $user->only(['id', 'name', 'email']) + ['must_change_password' => (bool) $user->must_change_password],
+            'user' => $user->only(['id', 'name', 'email']) + ['must_change_password' => (bool) $user->must_change_password, 'has_pos_pin' => $user->pos_pin !== null],
             'user_roles' => $user->getRoleNames()->values(),
             'user_permissions' => $user->getAllPermissions()->pluck('name')->sort()->values(),
             'session' => SessionSetting::values(),

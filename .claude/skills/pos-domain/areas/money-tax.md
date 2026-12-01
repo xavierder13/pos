@@ -2,14 +2,16 @@
 
 **Current state** (edit in place when it changes).
 
-- Currency + locale: `VITE_CURRENCY` / `VITE_LOCALE` in `frontend/.env` for now (default PHP / en-PH).
-  Planned: a store setting from the API, with the env as fallback.
+- Currency + locale: `VITE_CURRENCY` / `VITE_LOCALE` in `frontend/.env` (default PHP / en-PH).
 - `utils/money.js`: `formatMoney(minor)`, `toMinor(major)` (rounds half away from zero), `toMajor`,
   `MINOR_DIGITS` (0 for JPY), `CURRENCY_SYMBOL`.
-- Register totals (`useTicket.js` → `totalsOf(sale, { rate, inclusive })`): subtotal = Σ price × qty;
-  discount = round(subtotal × pct); taxable = subtotal − discount. Inclusive (PH VAT, the demo):
-  per tax class: the discount is spread by value, VAT = round(vatable × rate / (1 + rate)).
-  Exclusive: tax = round(vatable × rate), added to the total.
+- Sale amounts: `App\Services\Sales\SaleCalculator` (authoritative) = `frontend/src/utils/saleMath.js` (register
+  preview), twins (D6). Prices VAT-inclusive. Regular lines: % discount rounded once on their gross, spread;
+  VAT = round(vatable net × rate / (1 + rate)), spread. Senior/PWD lines: VAT removed (vatable, VAT store), then
+  the statutory % of the net, each rounded once per group and spread. Splits use `Money::allocate` (largest
+  remainder, ties earliest). Money products use bcmath / BigInt (can pass 2^53).
+- Rates live in `store_settings` (basis points): `vat_rate_bp`, `sc_pwd_discount_bp`, `max_discount_bp`;
+  `vat_registered` false → no VAT, no exemption, no class buckets on the invoice.
 - PH specifics (VAT classes, senior/PWD maths, invoice fields): `ph-compliance.md`.
 
 ## Rules for the real implementation

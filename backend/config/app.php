@@ -70,6 +70,12 @@ return [
 
     'timezone' => env('APP_TIMEZONE', 'UTC'),
 
+    // the store's calendar (reports, "today", date filters); timestamps stay in `timezone`
+    'store_timezone' => env('STORE_TIMEZONE', 'Asia/Manila'),
+
+    // above this many active products the register searches the server instead of loading the whole catalog
+    'register_catalog_limit' => (int) env('REGISTER_CATALOG_LIMIT', 2000),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

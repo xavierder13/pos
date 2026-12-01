@@ -25,6 +25,7 @@ class ProductController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'active' => ['nullable', 'boolean'],
             'category_id' => ['nullable', 'integer'],
+            'parent_id' => ['nullable', 'integer'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ] + ListSort::rules(ProductService::SORTS));
 

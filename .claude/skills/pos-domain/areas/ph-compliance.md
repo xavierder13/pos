@@ -4,12 +4,18 @@ Target market (user, 2026-11-19). **Current state + rules to build.** These are 
 advice: confirm details with the client's accountant / BIR accreditation consultant before building
 receipts, and note here what was confirmed and when.
 
-## Settings now
+## Built so far (2026-12-01, not yet confirmed by an accountant)
 
-- `VITE_CURRENCY=PHP`, `VITE_LOCALE=en-PH` (frontend `.env`, defaults in compose + `utils/money.js`).
-- `frontend/src/utils/tax.js`: `VAT` (12 %, inclusive) + `TAX_CLASSES`. Each product has a `tax_class`;
-  the register (`useTicket` → `totalsOf`) spreads the sale discount over the classes and shows VATable
-  sales (net), VAT, VAT-exempt and zero-rated sales. Quick cash buttons follow PH notes (20…1000).
+- Store settings: registered name, trade name, address, TIN + branch, VAT-registered toggle, rates.
+- Terminals: MIN, serial, PTU fields; gap-free invoice and return sequences allocated at completion;
+  non-resettable grand total; X / Z readings with beginning / ending grand totals, voids and returns apart.
+- Invoice (80 mm, `components/print/Receipt.jsx`): header, "SALES INVOICE", number, VAT breakdown,
+  senior/PWD ID + name + signature line, buyer TIN, "VOIDED" / "REPRINT" marks.
+- Senior/PWD: ID number + name required; only eligible items; separate report list (Sales report tab).
+- `frontend/src/utils/tax.js` keeps `TAX_CLASSES` labels; VAT numbers come from store settings.
+- Exports (Sales report → CSV, `report-view`): e-journal (every sale / return / void with amounts, MIN, cashier,
+  approver, SC/PWD ID, payments) and daily sales per terminal (invoice range, beginning / ending grand totals,
+  deductions, VAT breakdown). Column formats still to confirm with the accountant.
 
 ## Tax
 

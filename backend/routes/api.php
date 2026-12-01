@@ -10,13 +10,24 @@ use App\Http\Controllers\API\Approvals\ApprovalFlowController;
 use App\Http\Controllers\API\AttachmentController;
 use App\Http\Controllers\API\AuthController;
 use App\Http\Controllers\API\Categories\CategoryController;
+use App\Http\Controllers\API\Customers\CustomerController;
 use App\Http\Controllers\API\Inventory\InventoryController;
+use App\Http\Controllers\API\Inventory\StockCountController;
 use App\Http\Controllers\API\Locations\LocationController;
+use App\Http\Controllers\API\ModifierGroups\ModifierGroupController;
 use App\Http\Controllers\API\NotificationController;
 use App\Http\Controllers\API\PasswordResetController;
 use App\Http\Controllers\API\Products\ProductController;
+use App\Http\Controllers\API\Purchasing\PurchaseOrderController;
+use App\Http\Controllers\API\Register\HeldSaleController;
 use App\Http\Controllers\API\Register\RegisterCatalogController;
+use App\Http\Controllers\API\Reports\ReportController;
+use App\Http\Controllers\API\Sales\SaleController;
+use App\Http\Controllers\API\Settings\StoreSettingController;
+use App\Http\Controllers\API\Shifts\ShiftController;
 use App\Http\Controllers\API\Storefront\StorefrontController;
+use App\Http\Controllers\API\Suppliers\SupplierController;
+use App\Http\Controllers\API\Terminals\TerminalController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -91,6 +102,7 @@ Route::middleware(['auth:sanctum', 'session.activity', 'password.change'])->grou
         Route::post('/', 'store')->middleware('permission:user-create')->name('store');
         Route::get('/{user}', 'show')->middleware('permission:user-list|user-edit')->name('show');
         Route::put('/{user}', 'update')->middleware('permission:user-edit')->name('update');
+        Route::delete('/{user}/pos-pin', 'clearPosPin')->middleware('permission:user-edit')->name('pos-pin.clear');
         Route::delete('/{user}', 'destroy')->middleware('permission:user-delete')->name('destroy');
     });
 
@@ -156,6 +168,9 @@ Route::middleware(['auth:sanctum', 'session.activity', 'password.change'])->grou
         Route::get('/low-stock', 'lowStock')->middleware('permission:inventory-list')->name('low-stock');
         Route::get('/products/{product}/levels', 'levels')->middleware('permission:inventory-list|product-list')->name('levels');
         Route::get('/movements', 'movements')->middleware('permission:inventory-list')->name('movements');
+        Route::get('/lots', 'lots')->middleware('permission:inventory-list|inventory-adjust|inventory-transfer')->name('lots');
+        // the register picks serials in stock at its store; sales look up a serial's history
+        Route::get('/serials', 'serials')->middleware('permission:inventory-list|register-use|sale-list')->name('serials');
         Route::get('/documents', 'documents')->middleware('permission:inventory-list')->name('documents');
         Route::get('/documents/{document}', 'document')->middleware('permission:inventory-list')->name('document');
         Route::post('/receipts', 'receive')->middleware('permission:inventory-receive')->name('receive');
@@ -163,8 +178,107 @@ Route::middleware(['auth:sanctum', 'session.activity', 'password.change'])->grou
         Route::post('/transfers', 'transfer')->middleware('permission:inventory-transfer')->name('transfer');
     });
 
+    Route::prefix('inventory/counts')->name('inventory.counts.')->controller(StockCountController::class)->group(function () {
+        Route::get('/', 'index')->middleware('permission:inventory-list')->name('index');
+        Route::post('/', 'store')->middleware('permission:inventory-count')->name('store');
+        Route::get('/{count}', 'show')->middleware('permission:inventory-list')->name('show');
+        Route::put('/{count}', 'update')->middleware('permission:inventory-count')->name('update');
+        Route::post('/{count}/post', 'post')->middleware('permission:inventory-count')->name('post');
+        Route::post('/{count}/cancel', 'cancel')->middleware('permission:inventory-count')->name('cancel');
+    });
+
     // ── Register (the sell screen's data) ───────────────────────
     Route::get('/register/catalog', RegisterCatalogController::class)->middleware('permission:register-use')->name('register.catalog');
+    Route::get('/register/products', [RegisterCatalogController::class, 'products'])->middleware('permission:register-use')->name('register.products');
+
+    // ── Terminals (registers) ───────────────────────────────────
+    Route::prefix('terminals')->name('terminals.')->controller(TerminalController::class)->group(function () {
+        // the shift and sales filters pick terminals too
+        Route::get('/', 'index')->middleware('permission:terminal-list|shift-list|sale-list|report-view')->name('index');
+        Route::post('/', 'store')->middleware('permission:terminal-create')->name('store');
+        Route::get('/{terminal}', 'show')->middleware('permission:terminal-list|terminal-edit')->name('show');
+        Route::put('/{terminal}', 'update')->middleware('permission:terminal-edit')->name('update');
+        Route::delete('/{terminal}', 'destroy')->middleware('permission:terminal-delete')->name('destroy');
+    });
+
+    // ── Customers ───────────────────────────────────────────────
+    Route::prefix('customers')->name('customers.')->controller(CustomerController::class)->group(function () {
+        // the register looks customers up (and may add one when the cashier has customer-create)
+        Route::get('/', 'index')->middleware('permission:customer-list|register-use')->name('index');
+        Route::post('/', 'store')->middleware('permission:customer-create')->name('store');
+        Route::get('/{customer}', 'show')->middleware('permission:customer-list|customer-edit')->name('show');
+        Route::put('/{customer}', 'update')->middleware('permission:customer-edit')->name('update');
+        Route::delete('/{customer}', 'destroy')->middleware('permission:customer-delete')->name('destroy');
+    });
+
+    // ── Suppliers ───────────────────────────────────────────────
+    Route::prefix('suppliers')->name('suppliers.')->controller(SupplierController::class)->group(function () {
+        // purchase orders and receipts pick suppliers too
+        Route::get('/', 'index')->middleware('permission:supplier-list|purchase-order-list|inventory-receive')->name('index');
+        Route::post('/', 'store')->middleware('permission:supplier-create')->name('store');
+        Route::get('/{supplier}', 'show')->middleware('permission:supplier-list|supplier-edit')->name('show');
+        Route::put('/{supplier}', 'update')->middleware('permission:supplier-edit')->name('update');
+        Route::delete('/{supplier}', 'destroy')->middleware('permission:supplier-delete')->name('destroy');
+    });
+
+    // ── Store settings (read: everyone signed in; the register and receipts need them) ──
+    Route::get('/store-settings', [StoreSettingController::class, 'show'])->name('store-settings.show');
+    Route::put('/store-settings', [StoreSettingController::class, 'update'])->middleware('permission:store-setting-edit')->name('store-settings.update');
+
+    // ── Shifts (cash drawer sessions) ───────────────────────────
+    Route::prefix('shifts')->name('shifts.')->controller(ShiftController::class)->group(function () {
+        Route::get('/', 'index')->middleware('permission:shift-list')->name('index');
+        Route::get('/current', 'current')->middleware('permission:shift-use|shift-list')->name('current');
+        Route::post('/', 'store')->middleware('permission:shift-use')->name('store');
+        Route::get('/{shift}', 'show')->middleware('permission:shift-use|shift-list')->name('show');
+        Route::post('/{shift}/cash', 'cash')->middleware('permission:shift-use')->name('cash');
+        Route::post('/{shift}/close', 'close')->middleware('permission:shift-use')->name('close');
+    });
+
+    // ── Sales & returns ─────────────────────────────────────────
+    Route::prefix('sales')->name('sales.')->controller(SaleController::class)->group(function () {
+        Route::get('/', 'index')->middleware('permission:sale-list|sale-return')->name('index');
+        Route::get('/lookup', 'lookup')->middleware('permission:sale-list|sale-return|register-use')->name('lookup');
+        Route::post('/', 'store')->middleware('permission:register-use')->name('store');
+        Route::get('/{sale}', 'show')->middleware('permission:sale-list|sale-return|register-use')->name('show');
+        Route::post('/{sale}/void', 'void')->middleware('permission:sale-void')->name('void');
+        // a cashier without sale-return needs a manager PIN (ManagerOverride)
+        Route::post('/{sale}/returns', 'storeReturn')->middleware('permission:sale-return|register-use')->name('returns');
+    });
+
+    Route::prefix('register/held')->name('register.held.')->controller(HeldSaleController::class)->middleware('permission:register-use')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::delete('/{heldSale}', 'destroy')->name('destroy');
+    });
+
+    // ── Reports ─────────────────────────────────────────────────
+    Route::get('/reports/sales', [ReportController::class, 'sales'])->middleware('permission:report-view')->name('reports.sales');
+    Route::get('/reports/journal', [ReportController::class, 'journal'])->middleware('permission:report-view')->name('reports.journal');
+    Route::get('/reports/daily-sales', [ReportController::class, 'dailySales'])->middleware('permission:report-view')->name('reports.daily-sales');
+    Route::get('/reports/today', [ReportController::class, 'today'])->middleware('permission:report-view|register-use')->name('reports.today');
+
+    // ── Purchasing ──────────────────────────────────────────────
+    Route::prefix('purchase-orders')->name('purchase-orders.')->controller(PurchaseOrderController::class)->group(function () {
+        Route::get('/', 'index')->middleware('permission:purchase-order-list')->name('index');
+        Route::post('/', 'store')->middleware('permission:purchase-order-create')->name('store');
+        Route::get('/{purchaseOrder}', 'show')->middleware('permission:purchase-order-list')->name('show');
+        Route::put('/{purchaseOrder}', 'update')->middleware('permission:purchase-order-edit')->name('update');
+        Route::delete('/{purchaseOrder}', 'destroy')->middleware('permission:purchase-order-edit')->name('destroy');
+        Route::post('/{purchaseOrder}/order', 'order')->middleware('permission:purchase-order-edit')->name('order');
+        Route::post('/{purchaseOrder}/cancel', 'cancel')->middleware('permission:purchase-order-edit')->name('cancel');
+        Route::post('/{purchaseOrder}/receive', 'receive')->middleware('permission:purchase-order-receive')->name('receive');
+    });
+
+    // ── Modifier groups (F&B options / add-ons) ─────────────────────────────────────
+    Route::prefix('modifier-groups')->name('modifier-groups.')->controller(ModifierGroupController::class)->group(function () {
+        // the product form picks groups too
+        Route::get('/', 'index')->middleware('permission:modifier-group-list|product-create|product-edit')->name('index');
+        Route::post('/', 'store')->middleware('permission:modifier-group-create')->name('store');
+        Route::get('/{modifierGroup}', 'show')->middleware('permission:modifier-group-list|modifier-group-edit')->name('show');
+        Route::put('/{modifierGroup}', 'update')->middleware('permission:modifier-group-edit')->name('update');
+        Route::delete('/{modifierGroup}', 'destroy')->middleware('permission:modifier-group-delete')->name('destroy');
+    });
 
     // [make:module routes] — `php artisan make:module` adds new modules' routes above this line
 });

@@ -1,114 +1,103 @@
 // src/pages/register/useTicket.js
 //
-// The sale on the register screen: lines, a sale-level % discount, held (parked)
-// sales, and the totals. All money is integer minor units (centavos): discount and
-// tax are rounded once, on the sale, so the lines always add up to the total.
-// Each line carries its product's tax_class (vatable | exempt | zero_rated). The sale discount is
-// spread over the classes by value (remainder on exempt), then VAT is taken from the vatable part:
-// tax = { rate, inclusive }; inclusive (PH VAT) means prices already contain it, so
-// VAT = vatable × rate / (1 + rate) and the total is not increased. The breakdown matches a PH
-// invoice: VATable sales (net of VAT), VAT, VAT-exempt sales, zero-rated sales.
+// The sale on the register screen: lines, a sale-level % discount, the customer, a senior / PWD
+// discount (type + ID + name), and the totals. Amounts come from utils/saleMath.js → computeSale,
+// the same algorithm the backend uses to price the sale for real (so the screen and the invoice can't
+// disagree). Money is integer centavos; quantities may be decimals (weighed items).
+// Held tickets live on the server (registerApi.hold) — this hook only swaps tickets in and out.
+// A line is a product + its chosen modifiers (`key`); the same product with other options is another line,
+// and the line price is the product price + the options' prices (the server prices it the same way).
 
-import { useCallback, useMemo, useReducer } from 'react';
+import { useMemo, useReducer } from 'react';
+import { computeSale } from '../../utils/saleMath';
 
-const emptySale = () => ({ lines: [], discountPct: 0, note: '' });
+export const emptySale = () => ({ lines: [], discountPct: 0, overridePin: null, customer: null, statutory: null, note: '' });
 
-const initial = { sale: emptySale(), held: [] };
+const round3 = (n) => Math.round(n * 1000) / 1000;
+
+export const lineKey = (productId, modifiers = []) => [productId, ...modifiers.map((m) => m.id).sort((a, b) => a - b)].join(':');
 
 const reducer = (state, action) => {
   const { sale } = state;
   switch (action.type) {
-    case 'add': {
-      const { product, qty = 1 } = action;
-      const found = sale.lines.find((l) => l.id === product.id);
+    case 'serial': {   // a serial-numbered unit: its line's quantity is the number of serials
+      const { product, serial } = action;
+      const key = lineKey(product.id);
+      const found = sale.lines.find((l) => l.key === key);
       const lines = found
-        ? sale.lines.map((l) => (l.id === product.id ? { ...l, qty: l.qty + qty } : l))
-        : [...sale.lines, { id: product.id, sku: product.sku, name: product.name, price: product.price, taxClass: product.tax_class ?? 'vatable', qty }];
-      return { ...state, sale: { ...sale, lines }, lastAddedId: product.id };
+        ? sale.lines.map((l) => (l.key === key ? { ...l, serials: [...l.serials, serial], qty: l.serials.length + 1 } : l))
+        : [...sale.lines, {
+          key, id: product.id, sku: product.sku, name: product.name, unit: product.unit, modifiers: [], serials: [serial], price: product.price,
+          taxClass: product.tax_class ?? 'vatable', scPwdEligible: !!product.sc_pwd_eligible, qty: 1,
+        }];
+      return { ...state, sale: { ...sale, lines }, lastAddedId: key };
+    }
+    case 'add': {
+      const { product, qty = 1, modifiers = [] } = action;
+      const key = lineKey(product.id, modifiers);
+      const found = sale.lines.find((l) => l.key === key);
+      const lines = found
+        ? sale.lines.map((l) => (l.key === key ? { ...l, qty: round3(l.qty + qty) } : l))
+        : [...sale.lines, {
+          key, id: product.id, sku: product.sku, name: product.name, unit: product.unit, modifiers,
+          price: product.price + modifiers.reduce((s, m) => s + m.price, 0),
+          taxClass: product.tax_class ?? 'vatable', scPwdEligible: !!product.sc_pwd_eligible, qty,
+        }];
+      return { ...state, sale: { ...sale, lines }, lastAddedId: key };
     }
     case 'qty': {
       const lines = sale.lines
-        .map((l) => (l.id === action.id ? { ...l, qty: Math.max(0, action.qty) } : l))
+        .map((l) => (l.key === action.key ? { ...l, qty: Math.max(0, round3(action.qty)) } : l))
         .filter((l) => l.qty > 0);
       return { ...state, sale: { ...sale, lines } };
     }
     case 'remove':
-      return { ...state, sale: { ...sale, lines: sale.lines.filter((l) => l.id !== action.id) } };
+      return { ...state, sale: { ...sale, lines: sale.lines.filter((l) => l.key !== action.key) } };
     case 'discount':
-      return { ...state, sale: { ...sale, discountPct: Math.min(100, Math.max(0, action.pct)) } };
-    case 'clear':
-      return { ...state, sale: emptySale() };
-    case 'hold':
-      if (!sale.lines.length) return state;
+      return { ...state, sale: { ...sale, discountPct: Math.min(100, Math.max(0, action.pct)), overridePin: action.pin ?? null } };
+    case 'customer':
+      return { ...state, sale: { ...sale, customer: action.customer } };
+    case 'statutory':
+      return { ...state, sale: { ...sale, statutory: action.statutory } };
+    case 'load':
       return {
         ...state,
-        sale: emptySale(),
-        held: [{ ...sale, key: Date.now(), heldAt: new Date().toISOString(), label: action.label }, ...state.held],
+        sale: { ...emptySale(), ...action.sale, lines: (action.sale.lines ?? []).map((l) => ({ modifiers: [], ...l, key: l.key ?? lineKey(l.id, l.modifiers) })) },
+        lastAddedId: null,
       };
-    case 'resume': {
-      const target = state.held.find((h) => h.key === action.key);
-      if (!target) return state;
-      // the sale on screen (if any) is parked in its place
-      const rest = state.held.filter((h) => h.key !== action.key);
-      const parked = sale.lines.length ? [{ ...sale, key: Date.now(), heldAt: new Date().toISOString() }] : [];
-      return { ...state, sale: { lines: target.lines, discountPct: target.discountPct, note: target.note }, held: [...parked, ...rest] };
-    }
-    case 'drop':
-      return { ...state, held: state.held.filter((h) => h.key !== action.key) };
+    case 'clear':
+      return { ...state, sale: emptySale(), lastAddedId: null };
     default:
       return state;
   }
 };
 
-const gross = (lines, cls) => lines.reduce((sum, l) => sum + (l.taxClass === cls ? l.price * l.qty : 0), 0);
+const ZERO = { subtotal: 0, discount: 0, statutory: 0, vatExemption: 0, tax: 0, vatableSales: 0, exemptSales: 0, zeroRatedSales: 0, total: 0 };
 
-export const totalsOf = (sale, { rate, inclusive }) => {
-  const subtotal = sale.lines.reduce((sum, l) => sum + l.price * l.qty, 0);
-  const discount = Math.round((subtotal * sale.discountPct) / 100);
-  const share = (part) => (subtotal ? Math.round((discount * part) / subtotal) : 0);
+export const ticketTotals = (sale, settings) => (settings
+  ? computeSale(sale.lines, sale.discountPct, sale.statutory, settings).totals
+  : ZERO);
 
-  const vatableGross = gross(sale.lines, 'vatable');
-  const zeroGross = gross(sale.lines, 'zero_rated');
-  const exemptGross = subtotal - vatableGross - zeroGross;
-  const vatableDiscount = share(vatableGross);
-  const zeroDiscount = share(zeroGross);
-  const exemptDiscount = discount - vatableDiscount - zeroDiscount;
-
-  const vatableAmount = vatableGross - vatableDiscount;
-  const tax = inclusive ? Math.round((vatableAmount * rate) / (1 + rate)) : Math.round(vatableAmount * rate);
-  const total = subtotal - discount + (inclusive ? 0 : tax);
-  const items = sale.lines.reduce((sum, l) => sum + l.qty, 0);
-
-  return {
-    subtotal,
-    discount,
-    tax,
-    vatableSales: inclusive ? vatableAmount - tax : vatableAmount,   // net of VAT
-    exemptSales: exemptGross - exemptDiscount,
-    zeroRatedSales: zeroGross - zeroDiscount,
-    total,
-    items,
-  };
-};
-
-const useTicket = (tax) => {
-  const [state, dispatch] = useReducer(reducer, initial);
-  const totals = useMemo(() => totalsOf(state.sale, tax), [state.sale, tax]);
+const useTicket = (settings) => {
+  const [state, dispatch] = useReducer(reducer, { sale: emptySale(), lastAddedId: null });
+  const totals = useMemo(() => ({
+    ...ticketTotals(state.sale, settings),
+    items: state.sale.lines.reduce((sum, l) => sum + l.qty, 0),
+  }), [state.sale, settings]);
 
   const actions = useMemo(() => ({
-    add: (product, qty) => dispatch({ type: 'add', product, qty }),
-    setQty: (id, qty) => dispatch({ type: 'qty', id, qty }),
-    remove: (id) => dispatch({ type: 'remove', id }),
-    setDiscount: (pct) => dispatch({ type: 'discount', pct }),
+    add: (product, qty, modifiers) => dispatch({ type: 'add', product, qty, modifiers }),
+    addSerial: (product, serial) => dispatch({ type: 'serial', product, serial }),
+    setQty: (key, qty) => dispatch({ type: 'qty', key, qty }),
+    remove: (key) => dispatch({ type: 'remove', key }),
+    setDiscount: (pct, pin) => dispatch({ type: 'discount', pct, pin }),   // pin: a supervisor's, for a discount over the limit
+    setCustomer: (customer) => dispatch({ type: 'customer', customer }),
+    setStatutory: (statutory) => dispatch({ type: 'statutory', statutory }),
+    load: (sale) => dispatch({ type: 'load', sale }),
     clear: () => dispatch({ type: 'clear' }),
-    hold: (label) => dispatch({ type: 'hold', label }),
-    resume: (key) => dispatch({ type: 'resume', key }),
-    drop: (key) => dispatch({ type: 'drop', key }),
   }), []);
 
-  const heldTotal = useCallback((h) => totalsOf(h, tax).total, [tax]);
-
-  return { sale: state.sale, held: state.held, lastAddedId: state.lastAddedId, totals, heldTotal, ...actions };
+  return { sale: state.sale, lastAddedId: state.lastAddedId, totals, ...actions };
 };
 
 export default useTicket;

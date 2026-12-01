@@ -5,18 +5,16 @@ move shipped items to "Done" as one line each.
 
 ## Now
 
-- **Sales module** (next, PH-ready): complete a sale from the register (sale + lines + payments + stock
-  movements in one transaction), invoice numbering per terminal, VAT breakdown, senior/PWD discount.
+- Review the 2026-12-01 build with the user and confirm the open questions below.
 
 ## Next
 
-1. Sales (PH-ready): per-line tax class (vatable / exempt / zero-rated), senior/PWD discount with ID capture,
-   sequential invoice numbers per terminal, VAT breakdown. Complete a sale from the register (sale + lines + payments in one transaction), receipts list,
-   refunds as new documents.
-2. Shifts & cash-up: open/close shift, float, pay-in/out, X/Z reports.
-3. Inventory, phase 2: suppliers + purchase orders, stock counts, variants / modifiers.
-4. Customers & loyalty; store settings (currency, tax mode, receipt header).
-5. Offline register (PWA + IndexedDB queue), then printers/drawer (Tauri or local agent).
+1. Try the print agent on the client's real receipt printer + drawer (tested against a simulated printer only).
+2. Card-terminal integration (needs the client's bank / vendor and its SDK) behind a `PaymentProvider`;
+   dynamic QR Ph per sale (needs a payment gateway account). Today: static merchant QR + reference no.
+3. BIR, once the accountant confirms: solo parent / national athlete statutory discounts (they change the
+   tax maths), exact e-journal / e-sales file formats, accreditation details.
+4. Barcode labels and shelf-price printing; customer-facing display.
 
 ## Decisions
 
@@ -39,8 +37,36 @@ move shipped items to "Done" as one line each.
 - Are the first clients VAT-registered or non-VAT (percentage tax)?
 - First business types to support (retail + F&B suggested)?
 - Single store or multi-store / multi-tenant SaaS?
+- Voids: allowed only while the sale's shift is open (D5). OK, or should every correction be a return?
+- Defaults chosen without an answer (all settings, Settings → Store): VAT-registered on, 12 %, senior/PWD 20 %,
+  cashier discount limit 20 %, loyalty ₱100 = 1 point, 1 point = ₱1.
 
 ## Done
+
+- 2026-12-01 (3) Admin reset of a user's POS PIN (audited); lot / batch & expiry and serial-number tracking per
+  product (receive, PO receiving, adjust, transfer, FEFO on sales, exact put-back on void / return, serial scan
+  at the till, Inventory → Lots & serials with an expiry list; counts skip serial products); BIR CSV exports
+  (e-journal of every document, daily sales per terminal with running grand totals); e-wallet providers
+  (GCash / Maya / QR Ph) with required reference and the store's QR on the payment screen; local print agent
+  (`agent/`, ESC/POS to network / USB printers, cash drawer kick, 58 / 80 mm text receipts) with browser
+  fallback, and audited no-sale drawer openings. 134 backend tests + agent self-test.
+
+- 2026-12-01 (later) Manager PIN override at the till (discount over the limit, returns; `sales.approved_by`,
+  rate-limited); product variants (one level, parent groups them, parent not sellable) and modifier groups
+  (Catalog → Modifiers; server prices + snapshots options on the line); search-as-you-type above
+  `REGISTER_CATALOG_LIMIT` (2000); offline register (PWA app shell, cached catalog / shift, IndexedDB outbox
+  synced automatically, shift close blocked while sales wait). Controllers' writes moved to Form Requests /
+  Resources (starter architecture). 127 backend tests.
+
+- 2026-12-01 Sales module: terminals (per-terminal gap-free invoice / return / Z numbers, non-resettable grand total),
+  store settings (BIR header, VAT on/off, statutory %, discount limit, loyalty, receipt text), shifts (float,
+  pay-in/out, X reading, close with count → frozen Z), sales completed server-side in one transaction (server
+  prices with SaleCalculator = register's saleMath.js; senior/PWD VAT-exempt + 20 %; stock may go negative;
+  idempotent ULID), held tickets on the server, voids (open shift only), returns as new documents (pro-rata
+  refunds, restock choice), loyalty points, 80 mm receipts / readings, Sales + Shifts pages, sales report (day,
+  payment, cashier, product, category, senior/PWD list), live dashboard. Customers, suppliers, purchase orders
+  (draft → ordered → partial → received, receipts into the ledger), stock counts (variance vs on-hand at
+  posting). 119 backend tests. Website: API / login links follow the page's host (LAN).
 
 - 2026-11-19 Project created from laravel-react-starter (coral theme); POS back-office shell (sections,
   Open Register, online pill, clock), store dashboard, full-screen register with demo catalog,
@@ -52,5 +78,3 @@ move shipped items to "Done" as one line each.
   demo form without a backend yet).
 - 2026-11-19 Website v2: the sample store's own site (Suki Corner Café & Grocery) at /v2/, menu, prices and
   availability live from the new public `GET /api/storefront` (customer fields only, throttled), snapshot fallback.
-- Note: the register loads the whole active catalog in one call; a very large catalog will need
-  search-as-you-type.

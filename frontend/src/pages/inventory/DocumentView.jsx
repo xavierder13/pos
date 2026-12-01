@@ -42,7 +42,17 @@ const DocumentView = () => {
   const lines = doc.type === 'transfer' ? doc.movements.filter((m) => m.quantity < 0) : doc.movements;
 
   const columns = [
-    { title: 'Product', key: 'product', render: (_, m) => <Link to={`/products/${m.product.id}`}>{m.product.sku} · {m.product.name}</Link> },
+    {
+      title: 'Product', key: 'product',
+      render: (_, m) => (
+        <>
+          <Link to={`/products/${m.product.id}`}>{m.product.sku} · {m.product.name}</Link>
+          {m.lot && <div className="muted-sm">Lot {m.lot.lot_no}{m.lot.expiry_date ? ` · exp. ${m.lot.expiry_date}` : ''}</div>}
+          {m.product.tracking === 'batch' && !m.lot && <div className="muted-sm">Beyond the lots on hand</div>}
+          {m.serials?.length > 0 && <div className="muted-sm">S/N {m.serials.join(', ')}</div>}
+        </>
+      ),
+    },
     ...(doc.type === 'transfer' ? [] : [{ title: 'Location', key: 'loc', width: 100, render: (_, m) => <Tag>{m.location.code}</Tag> }]),
     {
       title: 'Quantity', dataIndex: 'quantity', key: 'q', width: 130, align: 'right',

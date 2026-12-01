@@ -1,7 +1,7 @@
 // src/pages/profile/ProfilePage.jsx
 
 import { useState } from 'react';
-import { App, Button, Card, Descriptions, Form, Input, Space, Tag } from 'antd';
+import { App, Button, Card, Descriptions, Form, Input, Popconfirm, Space, Tag, Typography } from 'antd';
 import PageHeader from '../../components/PageHeader';
 import authApi from '../../services/auth/authApi';
 import useAuth from '../../hooks/useAuth';
@@ -19,7 +19,7 @@ const ProfilePage = () => {
     try {
       const { data } = await authApi.updateProfile(values);
       setAuth(data.user, data.user_roles, data.user_permissions);
-      form.setFieldsValue({ current_password: '', password: '', password_confirmation: '' });
+      form.setFieldsValue({ current_password: '', password: '', password_confirmation: '', pos_pin: '', pos_pin_confirmation: '' });
       message.success(data.message);
     } catch (error) {
       if (!applyFormErrors(form, error)) handleApiError(error, message);
@@ -43,7 +43,7 @@ const ProfilePage = () => {
             <Form.Item name="name" label="Name" rules={[{ required: true, message: 'Enter your name.' }]}>
               <Input />
             </Form.Item>
-            <Form.Item name="current_password" label="Current password" extra="Only to change your password.">
+            <Form.Item name="current_password" label="Current password" extra="Only to change your password or POS PIN.">
               <Input.Password autoComplete="current-password" />
             </Form.Item>
             <Form.Item name="password" label="New password" rules={[{ min: 8, message: 'At least 8 characters.' }]}>
@@ -56,7 +56,33 @@ const ProfilePage = () => {
               })]}>
               <Input.Password autoComplete="new-password" />
             </Form.Item>
-            <Button type="primary" htmlType="submit" loading={saving}>Save</Button>
+            <Typography.Title level={5} style={{ marginTop: 8 }}>
+              POS PIN {user?.has_pos_pin ? <Tag color="green">Set</Tag> : <Tag>Not set</Tag>}
+            </Typography.Title>
+            <Typography.Paragraph type="secondary">
+              Supervisors type it at a till to approve what the cashier can't do alone (a big discount, a return). 4–8 digits, yours only.
+            </Typography.Paragraph>
+            <Space.Compact block>
+              <Form.Item name="pos_pin" style={{ flex: 1 }} rules={[{ pattern: /^\d{4,8}$/, message: '4 to 8 digits.' }]}>
+                <Input.Password placeholder="New PIN" inputMode="numeric" autoComplete="off" maxLength={8} />
+              </Form.Item>
+              <Form.Item name="pos_pin_confirmation" style={{ flex: 1 }} dependencies={['pos_pin']}
+                rules={[({ getFieldValue }) => ({
+                  validator: (_, value) => (!getFieldValue('pos_pin') || value === getFieldValue('pos_pin')
+                    ? Promise.resolve() : Promise.reject(new Error('The PINs don\'t match.'))),
+                })]}>
+                <Input.Password placeholder="Repeat PIN" inputMode="numeric" autoComplete="off" maxLength={8} />
+              </Form.Item>
+            </Space.Compact>
+            <Space>
+              <Button type="primary" htmlType="submit" loading={saving}>Save</Button>
+              {user?.has_pos_pin && (
+                <Popconfirm title="Remove your POS PIN?" okText="Remove" okButtonProps={{ danger: true }}
+                  onConfirm={() => save({ name: form.getFieldValue('name'), clear_pos_pin: true })}>
+                  <Button danger>Remove PIN</Button>
+                </Popconfirm>
+              )}
+            </Space>
           </Form>
         </Card>
       </Space>

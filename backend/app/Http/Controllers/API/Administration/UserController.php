@@ -84,6 +84,14 @@ class UserController extends Controller
         return new UserResource($this->users->update($user, $request->validated(), $request->user()));
     }
 
+    // DELETE /users/{user}/pos-pin → clear a user's POS PIN (forgotten or leaked); they set a new one on their profile
+    public function clearPosPin(User $user): JsonResponse
+    {
+        $this->users->clearPosPin($user);
+
+        return response()->json(['message' => "{$user->name}'s POS PIN was removed."]);
+    }
+
     public function destroy(Request $request, User $user): JsonResponse
     {
         $this->users->delete($user, $request->user());

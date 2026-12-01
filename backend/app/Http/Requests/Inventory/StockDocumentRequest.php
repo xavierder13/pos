@@ -31,12 +31,18 @@ class StockDocumentRequest extends FormRequest
             'to_location_id' => [Rule::requiredIf($kind === 'transfer'), 'nullable', 'integer', 'exists:locations,id', 'different:location_id'],
             'reason' => [Rule::requiredIf($kind === 'adjust'), 'nullable', Rule::in(StockDocument::REASONS)],
             'supplier' => ['nullable', 'string', 'max:255'],
+            'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:1000'],
             'lines' => ['required', 'array', 'min:1', 'max:200'],
             'lines.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
             'lines.*.quantity' => $qty,
             'lines.*.unit_cost' => ['nullable', 'integer', 'min:0', 'max:99999999999'],
+            // tracked products: batch → lot_no (+ expiry_date when it arrives); serial → one serial per unit
+            'lines.*.lot_no' => ['nullable', 'string', 'max:50'],
+            'lines.*.expiry_date' => ['nullable', 'date_format:Y-m-d'],
+            'lines.*.serials' => ['nullable', 'array', 'max:1000'],
+            'lines.*.serials.*' => ['string', 'max:100'],
         ];
     }
 

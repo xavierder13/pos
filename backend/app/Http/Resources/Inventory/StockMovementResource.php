@@ -16,11 +16,13 @@ class StockMovementResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'product' => $this->whenLoaded('product', fn () => ['id' => $this->product->id, 'sku' => $this->product->sku, 'name' => $this->product->name, 'unit' => $this->product->unit]),
+            'product' => $this->whenLoaded('product', fn () => ['id' => $this->product->id, 'sku' => $this->product->sku, 'name' => $this->product->name, 'unit' => $this->product->unit, 'tracking' => $this->product->tracking ?? 'none']),
             'location' => $this->whenLoaded('location', fn () => ['id' => $this->location->id, 'code' => $this->location->code, 'name' => $this->location->name]),
             'quantity' => (float) $this->quantity,
             'balance_after' => (float) $this->balance_after,
             'unit_cost' => $this->unit_cost,
+            'lot' => $this->whenLoaded('lot', fn () => $this->lot ? ['id' => $this->lot->id, 'lot_no' => $this->lot->lot_no, 'expiry_date' => $this->lot->expiry_date?->toDateString()] : null),
+            'serials' => $this->serials,
             'document' => $this->whenLoaded('document', fn () => [
                 'id' => $this->document->id,
                 'number' => $this->document->number,

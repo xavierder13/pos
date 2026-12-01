@@ -34,6 +34,25 @@ const StockIndex = lazy(() => import('../pages/inventory/StockIndex'));
 const StockDocumentIndex = lazy(() => import('../pages/inventory/DocumentIndex'));
 const StockDocumentView = lazy(() => import('../pages/inventory/DocumentView'));
 const StockMovementIndex = lazy(() => import('../pages/inventory/MovementIndex'));
+const TerminalIndex = lazy(() => import('../pages/terminals/TerminalIndex'));
+const TerminalView = lazy(() => import('../pages/terminals/TerminalView'));
+const CustomerIndex = lazy(() => import('../pages/customers/CustomerIndex'));
+const CustomerView = lazy(() => import('../pages/customers/CustomerView'));
+const SupplierIndex = lazy(() => import('../pages/suppliers/SupplierIndex'));
+const SupplierView = lazy(() => import('../pages/suppliers/SupplierView'));
+const SaleIndex = lazy(() => import('../pages/sales/SaleIndex'));
+const SaleView = lazy(() => import('../pages/sales/SaleView'));
+const ShiftIndex = lazy(() => import('../pages/shifts/ShiftIndex'));
+const ShiftView = lazy(() => import('../pages/shifts/ShiftView'));
+const SalesReportPage = lazy(() => import('../pages/reports/SalesReportPage'));
+const StoreSettingsPage = lazy(() => import('../pages/settings/StoreSettingsPage'));
+const PurchaseOrderIndex = lazy(() => import('../pages/purchasing/PurchaseOrderIndex'));
+const PurchaseOrderView = lazy(() => import('../pages/purchasing/PurchaseOrderView'));
+const CountIndex = lazy(() => import('../pages/inventory/CountIndex'));
+const LotSerialPage = lazy(() => import('../pages/inventory/LotSerialPage'));
+const CountView = lazy(() => import('../pages/inventory/CountView'));
+const ModifierGroupIndex = lazy(() => import('../pages/modifier_groups/ModifierGroupIndex'));
+const ModifierGroupView = lazy(() => import('../pages/modifier_groups/ModifierGroupView'));
 // [make:module imports]
 
 const permissionRoutes = [
@@ -68,6 +87,28 @@ const permissionRoutes = [
   { permissions: ['inventory-list'], path: '/inventory/documents/:id', element: <StockDocumentView /> },
   { permissions: ['inventory-list'], path: '/inventory/movements', element: <StockMovementIndex /> },
 
+  { permissions: ['terminal-list'], path: '/terminals', element: <TerminalIndex /> },
+  { permissions: ['terminal-list', 'terminal-edit'], path: '/terminals/:id', element: <TerminalView /> },
+  { permissions: ['customer-list'], path: '/customers', element: <CustomerIndex /> },
+  { permissions: ['customer-list', 'customer-edit'], path: '/customers/:id', element: <CustomerView /> },
+  { permissions: ['supplier-list'], path: '/suppliers', element: <SupplierIndex /> },
+  { permissions: ['supplier-list', 'supplier-edit'], path: '/suppliers/:id', element: <SupplierView /> },
+  // ── Sales, shifts, reports, settings ──
+  { permissions: ['sale-list', 'sale-return'], path: '/sales', element: <SaleIndex /> },
+  { permissions: ['sale-list', 'sale-return', 'register-use'], path: '/sales/:id', element: <SaleView /> },
+  { permissions: ['shift-list'], path: '/shifts', element: <ShiftIndex /> },
+  { permissions: ['shift-list', 'shift-use'], path: '/shifts/:id', element: <ShiftView /> },
+  { permissions: ['report-view'], path: '/reports/sales', element: <SalesReportPage /> },
+  { permissions: ['store-setting-edit'], path: '/settings/store', element: <StoreSettingsPage /> },
+  // ── Purchasing & counts ──
+  { permissions: ['purchase-order-list'], path: '/purchasing/orders', element: <PurchaseOrderIndex /> },
+  { permissions: ['purchase-order-list'], path: '/purchasing/orders/:id', element: <PurchaseOrderView /> },
+  { permissions: ['inventory-list'], path: '/inventory/lots', element: <LotSerialPage /> },
+  { permissions: ['inventory-list'], path: '/inventory/counts', element: <CountIndex /> },
+  { permissions: ['inventory-list'], path: '/inventory/counts/:id', element: <CountView /> },
+
+  { permissions: ['modifier-group-list'], path: '/modifier-groups', element: <ModifierGroupIndex /> },
+  { permissions: ['modifier-group-list', 'modifier-group-edit'], path: '/modifier-groups/:id', element: <ModifierGroupView /> },
   // [make:module routes] — `make module name=X` adds new modules above this line
 ];
 

@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { App, Avatar, Button, Col, Popconfirm, Row, Spin, Tag } from 'antd';
+import { App, Avatar, Button, Col, Popconfirm, Row, Space, Spin, Tag } from 'antd';
 import { DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import ViewHeader from '../../../components/ViewHeader';
 import ViewSection from '../../../components/ViewSection';
@@ -106,6 +106,17 @@ const UserView = () => {
             ['Status', <Tag key="s" color={user.active ? 'green' : 'default'}>{user.active ? 'Active' : 'Inactive'}</Tag>],
             ['Roles', user.roles.length ? user.roles.map((r) => <Tag key={r.id} color="cyan">{r.name}</Tag>) : null],
             ['Password', user.must_change_password ? <Tag key="p" color="orange">Must change at next sign-in</Tag> : 'Set by the user'],
+            ['POS PIN', user.has_pos_pin ? (
+              <Space key="pin">
+                <Tag color="green">Set</Tag>
+                {can('user-edit') && (
+                  <Popconfirm title={`Remove ${user.name}'s POS PIN?`} description="They can set a new one on My Profile." okText="Remove" okButtonProps={{ danger: true }}
+                    onConfirm={async () => { try { const { data } = await userApi.clearPosPin(user.id); message.success(data.message); load(); } catch (e) { handleApiError(e, message); } }}>
+                    <Button size="small" danger>Remove</Button>
+                  </Popconfirm>
+                )}
+              </Space>
+            ) : 'Not set'],
             ['Last sign-in', user.last_login_at && formatDateTime(user.last_login_at)],
             ['Created', formatDateTime(user.created_at)],
           ]} />

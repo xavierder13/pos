@@ -7,7 +7,11 @@ use App\Models\Location;
 use App\Models\Product;
 use App\Models\StockDocument;
 use App\Models\StockLevel;
+use App\Models\StockLot;
 use App\Models\StockMovement;
+use App\Models\StockSerial;
+use App\Models\Supplier;
+use App\Services\Sales\LocalDay;
 use App\Support\ListSort;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,6 +26,8 @@ use Illuminate\Support\Facades\DB;
 class InventoryService
 {
     public const STOCK_SORTS = ['sku', 'name', 'quantity'];
+
+    public function __construct(private readonly TrackingService $tracking) {}
 
     // ── reading ──────────────────────────────────────────────────
 
@@ -101,7 +107,7 @@ class InventoryService
     public function movements(array $filters): LengthAwarePaginator
     {
         return StockMovement::query()
-            ->with(['product:id,sku,name,unit', 'location:id,code,name', 'document:id,number,type,reason,reference,supplier,note,user_id,location_id,to_location_id', 'document.user:id,name'])
+            ->with(['product:id,sku,name,unit,tracking', 'lot:id,lot_no,expiry_date', 'location:id,code,name', 'document:id,number,type,reason,reference,supplier,note,user_id,location_id,to_location_id', 'document.user:id,name'])
             ->when($filters['product_id'] ?? null, fn ($q, $id) => $q->where('product_id', $id))
             ->when($filters['location_id'] ?? null, fn ($q, $id) => $q->where('location_id', $id))
             ->when($filters['type'] ?? null, fn ($q, $t) => $q->whereHas('document', fn ($d) => $d->where('type', $t)))
@@ -120,6 +126,7 @@ class InventoryService
         return StockDocument::query()
             ->with(['location:id,code,name', 'toLocation:id,code,name', 'user:id,name'])
             ->withCount('movements')
+            ->when($filters['supplier_id'] ?? null, fn ($q, $id) => $q->where('supplier_id', $id))
             ->when($filters['type'] ?? null, fn ($q, $t) => $q->where('type', $t))
             ->when($filters['location_id'] ?? null, fn ($q, $id) => $q->where(fn ($q) => $q->where('location_id', $id)->orWhere('to_location_id', $id)))
             ->when($filters['search'] ?? null, fn ($q, $s) => $q->where(fn ($q) => $q
@@ -127,10 +134,44 @@ class InventoryService
             ->orderByDesc('id');
     }
 
+    /**
+     * @param  array<string, mixed>  $filters  product_id?, location_id?, expiring_within? (days), search? (lot no / product)
+     */
+    public function lots(array $filters): LengthAwarePaginator
+    {
+        return StockLot::query()
+            ->with(['product:id,sku,name,unit', 'location:id,code,name'])
+            ->where('quantity', '>', 0)
+            ->when($filters['product_id'] ?? null, fn ($q, $id) => $q->where('product_id', $id))
+            ->when($filters['location_id'] ?? null, fn ($q, $id) => $q->where('location_id', $id))
+            ->when(isset($filters['expiring_within']), fn ($q) => $q->whereNotNull('expiry_date')
+                ->whereDate('expiry_date', '<=', now(LocalDay::tz())->addDays((int) $filters['expiring_within'])->toDateString()))
+            ->when($filters['search'] ?? null, fn ($q, $s) => $q->where(fn ($q) => $q->where('lot_no', 'like', "%{$s}%")
+                ->orWhereHas('product', fn ($p) => $p->where('name', 'like', "%{$s}%")->orWhere('sku', $s))))
+            ->orderByRaw('CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END')->orderBy('expiry_date')->orderBy('id')
+            ->paginate(min((int) ($filters['per_page'] ?? 20), 100));
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters  search? (serial / product), product_id?, location_id?, status?
+     */
+    public function serials(array $filters): LengthAwarePaginator
+    {
+        return StockSerial::query()
+            ->with(['product:id,sku,name', 'location:id,code,name', 'saleLine:id,sale_id', 'saleLine.sale:id,number,completed_at'])
+            ->when($filters['search'] ?? null, fn ($q, $s) => $q->where(fn ($q) => $q->where('serial', 'like', "%{$s}%")
+                ->orWhereHas('product', fn ($p) => $p->where('name', 'like', "%{$s}%"))))
+            ->when($filters['product_id'] ?? null, fn ($q, $id) => $q->where('product_id', $id))
+            ->when($filters['location_id'] ?? null, fn ($q, $id) => $q->where('location_id', $id))
+            ->when($filters['status'] ?? null, fn ($q, $st) => $q->where('status', $st))
+            ->orderBy('serial')
+            ->paginate(min((int) ($filters['per_page'] ?? 20), 100));
+    }
+
     public function document(StockDocument $document): StockDocument
     {
         return $document->load(['location:id,code,name', 'toLocation:id,code,name', 'user:id,name',
-            'movements' => fn ($q) => $q->orderBy('id'), 'movements.product:id,sku,name,unit', 'movements.location:id,code,name']);
+            'movements' => fn ($q) => $q->orderBy('id'), 'movements.product:id,sku,name,unit,tracking', 'movements.location:id,code,name', 'movements.lot:id,lot_no,expiry_date']);
     }
 
     // ── writing ──────────────────────────────────────────────────
@@ -138,17 +179,20 @@ class InventoryService
     /**
      * Goods in from a supplier.
      *
-     * @param  array{location_id:int, supplier?:string, reference?:string, note?:string, lines: array<int, array{product_id:int, quantity:float|string, unit_cost?:int|null}>}  $data
+     * @param  array{location_id:int, supplier?:string, supplier_id?:int, purchase_order_id?:int, reference?:string, note?:string, lines: array<int, array{product_id:int, quantity:float|string, unit_cost?:int|null}>}  $data
      */
     public function receive(array $data, int $userId): StockDocument
     {
         return DB::transaction(function () use ($data, $userId) {
             $location = $this->activeLocation($data['location_id']);
+            if (! empty($data['supplier_id'])) {
+                $data['supplier'] = Supplier::findOrFail($data['supplier_id'])->name;
+            }
             $doc = $this->newDocument('receipt', $location->id, $userId, $data);
             foreach ($data['lines'] as $line) {
                 $product = $this->trackedProduct($line['product_id']);
                 $cost = $line['unit_cost'] ?? null;
-                $this->move($doc, $product->id, $location->id, (string) $line['quantity'], $cost);
+                $this->moveLine($doc, $product, $location->id, (string) $line['quantity'], $cost, $line, short: false);
                 if ($cost !== null) {
                     $product->update(['cost' => $cost]);   // last cost becomes the product's cost
                 }
@@ -170,7 +214,7 @@ class InventoryService
             $doc = $this->newDocument('opening', $location->id, $userId, $data);
             foreach ($data['lines'] as $line) {
                 $product = $this->trackedProduct($line['product_id']);
-                $this->move($doc, $product->id, $location->id, (string) $line['quantity'], $line['unit_cost'] ?? null);
+                $this->moveLine($doc, $product, $location->id, (string) $line['quantity'], $line['unit_cost'] ?? null, $line, short: false);
             }
 
             return $this->document($doc);
@@ -190,7 +234,7 @@ class InventoryService
             $doc = $this->newDocument('adjustment', $location->id, $userId, $data);
             foreach ($data['lines'] as $line) {
                 $product = $this->trackedProduct($line['product_id']);
-                $this->move($doc, $product->id, $location->id, (string) $line['quantity'], null, refuseNegative: $product->name);
+                $this->moveLine($doc, $product, $location->id, (string) $line['quantity'], null, $line, short: false, refuseNegative: $product->name);
             }
 
             return $this->document($doc);
@@ -215,12 +259,77 @@ class InventoryService
             foreach ($data['lines'] as $line) {
                 $product = $this->trackedProduct($line['product_id']);
                 $qty = (string) $line['quantity'];
-                $this->move($doc, $product->id, $from->id, bcmul($qty, '-1', 3), null, refuseNegative: $product->name);
-                $this->move($doc, $product->id, $to->id, $qty, null);
+                $out = $this->moveLine($doc, $product, $from->id, bcmul($qty, '-1', 3), null, $line, short: false, refuseNegative: $product->name);
+                // the same lots / serials arrive at the destination
+                foreach ($out as $piece) {
+                    $in = bcmul($piece['quantity'], '-1', 3);
+                    $lot = $piece['lot_id'] ? StockLot::find($piece['lot_id']) : null;
+                    $this->moveLine($doc, $product, $to->id, $in, null, [
+                        'lot_no' => $lot?->lot_no, 'expiry_date' => $lot?->expiry_date?->toDateString(), 'serials' => $piece['serials'],
+                    ], short: false);
+                }
             }
 
             return $this->document($doc);
         });
+    }
+
+    /**
+     * A document other modules post (sales, returns, voids, stock counts): stock may go negative (a till never
+     * stops: allow-and-flag), untracked products are skipped. Call inside the caller's transaction.
+     * $quantities is product_id => signed quantity (decimal string), or a list of lines
+     * [['product_id', 'quantity', 'track' => [lot_no?, serials?, lots?], 'sale_line_id' => ?string], …] when lots /
+     * serials matter. Returns null when no line touched tracked stock.
+     *
+     * @param  array<int|string, mixed>  $quantities
+     * @param  array<string, mixed>  $meta  reason?, reference?, note?, sale_id?, supplier?, supplier_id?
+     */
+    public function postSystem(string $type, int $locationId, int $userId, array $quantities, array $meta = []): ?StockDocument
+    {
+        return $this->postLines($type, $locationId, $userId, $quantities, $meta)[0];
+    }
+
+    /**
+     * Same as postSystem(), also returning each line's pieces (lot / serials) by the line's index.
+     *
+     * @param  array<int|string, mixed>  $lines
+     * @param  array<string, mixed>  $meta
+     * @return array{0: ?StockDocument, 1: array<int|string, array<int, array{lot_id: ?int, quantity: string, serials: ?array<int, string>}>>}
+     */
+    public function postLines(string $type, int $locationId, int $userId, array $lines, array $meta = []): array
+    {
+        if ($lines && ! is_array(reset($lines))) {   // product_id => qty
+            $lines = collect($lines)->map(fn ($q, $id) => ['product_id' => (int) $id, 'quantity' => (string) $q])->values()->all();
+        }
+        $products = Product::whereIn('id', array_column($lines, 'product_id'))->where('track_stock', true)->get()->keyBy('id');
+        $lines = array_filter($lines, fn ($l) => isset($products[$l['product_id']]) && bccomp((string) $l['quantity'], '0', 3) !== 0);
+        if (! $lines) {
+            return [null, []];
+        }
+
+        $doc = $this->newDocument($type, $locationId, $userId, $meta);
+        uasort($lines, fn ($a, $b) => $a['product_id'] <=> $b['product_id']);   // a fixed lock order: two tills can't deadlock
+        $pieces = [];
+        foreach ($lines as $i => $l) {
+            $pieces[$i] = $this->moveLine($doc, $products[$l['product_id']], $locationId, (string) $l['quantity'], null,
+                $l['track'] ?? [], short: true, saleLineId: $l['sale_line_id'] ?? null);
+        }
+
+        return [$doc, $pieces];
+    }
+
+    /**
+     * On hand per product at one location (products without a level row are 0).
+     *
+     * @param  array<int, int>  $productIds
+     * @return array<int, string>
+     */
+    public function onHand(int $locationId, array $productIds, bool $lock = false): array
+    {
+        $levels = StockLevel::where('location_id', $locationId)->whereIn('product_id', $productIds)
+            ->when($lock, fn ($q) => $q->lockForUpdate())->pluck('quantity', 'product_id');
+
+        return collect($productIds)->mapWithKeys(fn ($id) => [$id => (string) ($levels[$id] ?? '0')])->all();
     }
 
     // ── internals ────────────────────────────────────────────────
@@ -237,6 +346,9 @@ class InventoryService
             'to_location_id' => $data['to_location_id'] ?? null,
             'reason' => $data['reason'] ?? null,
             'supplier' => $data['supplier'] ?? null,
+            'supplier_id' => $data['supplier_id'] ?? null,
+            'purchase_order_id' => $data['purchase_order_id'] ?? null,
+            'sale_id' => $data['sale_id'] ?? null,
             'reference' => $data['reference'] ?? null,
             'note' => $data['note'] ?? null,
             'user_id' => $userId,
@@ -247,7 +359,37 @@ class InventoryService
         return $doc;
     }
 
-    private function move(StockDocument $doc, int $productId, int $locationId, string $quantity, ?int $unitCost, ?string $refuseNegative = null): void
+    /**
+     * One line of a document: untracked → one movement; batch / serial → TrackingService splits it into
+     * pieces (lot or serials), one movement each.
+     *
+     * @param  array<string, mixed>  $track
+     * @return array<int, array{lot_id: ?int, quantity: string, serials: ?array<int, string>}>
+     */
+    private function moveLine(StockDocument $doc, Product $product, int $locationId, string $quantity, ?int $unitCost, array $track,
+        bool $short, ?string $refuseNegative = null, ?string $saleLineId = null): array
+    {
+        if ($product->tracking === 'none' || $product->tracking === null) {
+            $this->move($doc, $product->id, $locationId, $quantity, $unitCost, $refuseNegative);
+
+            return [['lot_id' => null, 'quantity' => $quantity, 'serials' => null]];
+        }
+        if (bccomp($quantity, '0', 3) === 0) {
+            throw new BusinessRuleException('A line has a zero quantity.');
+        }
+        $pieces = $this->tracking->split($product, $locationId, $quantity, $track, $short, $saleLineId);
+        foreach ($pieces as $piece) {
+            $this->move($doc, $product->id, $locationId, $piece['quantity'], $unitCost, $refuseNegative, $piece['lot_id'], $piece['serials']);
+        }
+
+        return $pieces;
+    }
+
+    /**
+     * @param  array<int, string>|null  $serials
+     */
+    private function move(StockDocument $doc, int $productId, int $locationId, string $quantity, ?int $unitCost, ?string $refuseNegative = null,
+        ?int $lotId = null, ?array $serials = null): void
     {
         if (bccomp($quantity, '0', 3) === 0) {
             throw new BusinessRuleException('A line has a zero quantity.');
@@ -269,6 +411,8 @@ class InventoryService
             'quantity' => $quantity,
             'balance_after' => $balance,
             'unit_cost' => $unitCost,
+            'lot_id' => $lotId,
+            'serials' => $serials,
         ]);
     }
 

@@ -28,9 +28,14 @@ src/routes/permissionRoutes.jsx       every signed-in page: { permissions, path,
 src/config/menu.jsx                   sidebar entries + titles/breadcrumbs
 src/layouts/MainLayout.jsx            the back-office shell (menu sections, Open Register, online pill + clock)
 src/layouts/RegisterLayout.jsx        the register's full-screen shell (routes with layout: 'register')
-src/pages/register/                   the sell screen: useTicket (sale + per-tax-class totals), PaymentModal; data from /register/catalog
+src/pages/register/                   the sell screen: terminal + shift (OpenShiftPanel, ShiftModal), useTicket (utils/saleMath.js), Customer /
+                                      Statutory / Discount / Payment (POST /sales) / Return modals, held tickets on the server
+src/utils/saleMath.js, ulid.js        the sale maths (twin of backend SaleCalculator) · client ULIDs for sales
+src/services/register/offlineStore.js offline cache + sales outbox (Dexie); the built app is a PWA (vite.config.js)
+src/components/print/                 PrintPortal (window.print of one element), Receipt (80 mm invoice), ReadingSlip (X / Z)
+src/pages/sales, shifts, reports, settings, purchasing   back office: sales + receipt/void, shifts + readings, sales report, store settings, POs
 src/pages/inventory/                  Stock, Stock documents (+ view), Movements; StockDocumentModal (receive / adjust / transfer)
-src/components/inputs/                MoneyInput (pesos in, centavos out), LocationSelect, ProductPicker
+src/components/inputs/                MoneyInput (pesos in, centavos out), LocationSelect, ProductPicker, TerminalSelect, SupplierSelect
 src/hooks/usePagedList.js             a server-paged list kept in the page (lists no other page shares)
 src/utils/tax.js, quantity.js         VAT + tax classes; formatQty (decimal quantities + unit)
 src/utils/money.js                    formatMoney / toMinor / toMajor: money is integer cents (VITE_CURRENCY, VITE_LOCALE)

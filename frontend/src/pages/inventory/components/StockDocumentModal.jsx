@@ -4,9 +4,11 @@
 // (+ unit cost on a receipt). Mounted only while open, with its own form (Form.List in a dialog:
 // see frontend/CLAUDE.md), so every open starts empty. `defaults` presets the location(s).
 // Adjustments take signed quantities: + found, − damaged/lost. The API refuses going below zero.
+// Tracked products add a row: batch → lot no. (+ expiry when it arrives; out without a lot = first expiry
+// first), serial → the serial numbers (scan them; one per unit).
 
 import { useState } from 'react';
-import { App, Button, Col, Empty, Form, Input, InputNumber, Modal, Row, Select, Typography } from 'antd';
+import { App, Button, Col, DatePicker, Empty, Form, Input, InputNumber, Modal, Row, Select, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined, SwapRightOutlined } from '@ant-design/icons';
 import inventoryApi, { ADJUST_REASONS } from '../../../services/inventory/inventoryApi';
 import LocationSelect from '../../../components/inputs/LocationSelect';
@@ -22,11 +24,42 @@ const KINDS = {
   transfer: { title: 'Transfer stock', ok: 'Post transfer', call: inventoryApi.transfer, hint: 'Moves stock between locations in one step.' },
 };
 
+// the lot / serial inputs of one line, only for tracked products
+const TrackingRow = ({ field, kind, product, qty }) => {
+  if (!product || !product.tracking || product.tracking === 'none') return null;
+  const incoming = kind === 'receive' || (kind === 'adjust' && qty > 0);
+  if (product.tracking === 'serial') {
+    return (
+      <Col xs={24} sm={22}>
+        <Form.Item name={[field.name, 'serials']} rules={[{ required: true, message: 'Scan the serial numbers.' }]} style={{ marginTop: -4 }}>
+          <Select mode="tags" tokenSeparators={[',', ' ']} open={false} placeholder={`Serial numbers (${Math.abs(qty || 0)}): scan or type, Enter after each`} />
+        </Form.Item>
+      </Col>
+    );
+  }
+  return (
+    <>
+      <Col xs={12} sm={incoming ? 11 : 22}>
+        <Form.Item name={[field.name, 'lot_no']} rules={[{ required: incoming, message: 'Lot number?' }]} style={{ marginTop: -4 }}>
+          <Input maxLength={50} placeholder={incoming ? 'Lot / batch no.' : 'Lot no. (empty: first to expire)'} />
+        </Form.Item>
+      </Col>
+      {incoming && (
+        <Col xs={12} sm={11}>
+          <Form.Item name={[field.name, 'expiry_date']} style={{ marginTop: -4 }}>
+            <DatePicker style={{ width: '100%' }} placeholder="Expiry date" />
+          </Form.Item>
+        </Col>
+      )}
+    </>
+  );
+};
+
 const StockDocumentModal = ({ kind, defaults = {}, onClose, onPosted }) => {
   const { message } = App.useApp();
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
-  const [units, setUnits] = useState({});   // product id → unit, for the quantity suffix
+  const [picked, setPicked] = useState({});   // product id → product (unit for the suffix, tracking for the lot / serial row)
   const cfg = KINDS[kind];
   const from = Form.useWatch('location_id', form);
   const lines = Form.useWatch('lines', form) || [];
@@ -38,7 +71,8 @@ const StockDocumentModal = ({ kind, defaults = {}, onClose, onPosted }) => {
     try {
       const values = await form.validateFields();
       setSaving(true);
-      const { data } = await cfg.call(values);
+      const payload = { ...values, lines: values.lines.map((l) => ({ ...l, expiry_date: l.expiry_date ? l.expiry_date.format('YYYY-MM-DD') : undefined })) };
+      const { data } = await cfg.call(payload);
       message.success(data.message);
       onPosted(data.data);
     } catch (error) {
@@ -99,7 +133,7 @@ const StockDocumentModal = ({ kind, defaults = {}, onClose, onPosted }) => {
                 <Row key={field.key} gutter={8} align="top">
                   <Col xs={24} sm={kind === 'receive' ? 11 : 15}>
                     <Form.Item name={[field.name, 'product_id']} label={i === 0 ? 'Product' : null} rules={[{ required: true, message: 'Choose a product.' }]}>
-                      <ProductPicker onPick={(p) => p && setUnits((u) => ({ ...u, [p.id]: p.unit }))} />
+                      <ProductPicker onPick={(p) => p && setPicked((u) => ({ ...u, [p.id]: p }))} />
                     </Form.Item>
                   </Col>
                   <Col xs={10} sm={kind === 'receive' ? 5 : 7}>
@@ -112,7 +146,7 @@ const StockDocumentModal = ({ kind, defaults = {}, onClose, onPosted }) => {
                       }]}>
                       <InputNumber precision={3} style={{ width: '100%' }} className="money"
                         min={kind === 'adjust' ? undefined : 0}
-                        suffix={units[form.getFieldValue(['lines', field.name, 'product_id'])]} />
+                        suffix={picked[form.getFieldValue(['lines', field.name, 'product_id'])]?.unit} />
                     </Form.Item>
                   </Col>
                   {kind === 'receive' && (
@@ -127,6 +161,7 @@ const StockDocumentModal = ({ kind, defaults = {}, onClose, onPosted }) => {
                       <Button type="text" danger icon={<DeleteOutlined />} onClick={() => remove(field.name)} aria-label="Remove line" />
                     </Form.Item>
                   </Col>
+                  <TrackingRow field={field} kind={kind} product={picked[lines[field.name]?.product_id]} qty={lines[field.name]?.quantity} />
                 </Row>
               ))}
               <Form.ErrorList errors={errors} />
