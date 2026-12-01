@@ -1,11 +1,13 @@
 // src/components/auth/AuthShell.jsx
 //
 // The layout of every sign-in page (login, forgot / reset password): the
-// animated showcase on the left (wide screens) and the panel on the right
-// with the brand on top, the page's content centred, the footer at the bottom.
+// animated POS showcase on the left (wide screens) and the panel on the right
+// with the brand and the till's status (online pill + clock, as in the shell)
+// on top, the page's content centred, the footer at the bottom.
 
 import { SafetyCertificateOutlined } from '@ant-design/icons';
 import { APP_NAME } from '../../utils/brand';
+import StatusClock from '../StatusClock';
 import LoginShowcase from './LoginShowcase';
 import './login.css';
 
@@ -18,7 +20,7 @@ const AuthShell = ({ eyebrow, title, tagline, children }) => (
           <span className="app-logo">{APP_NAME.charAt(0).toUpperCase()}</span>
           <span>{APP_NAME}</span>
         </div>
-        <span className="login-panel__secure"><SafetyCertificateOutlined /> Secure sign-in</span>
+        <StatusClock />
       </header>
 
       <section className="login-panel__content">
@@ -29,8 +31,8 @@ const AuthShell = ({ eyebrow, title, tagline, children }) => (
       </section>
 
       <footer className="login-panel__footer">
-        <span>© {new Date().getFullYear()} {APP_NAME}</span>
-        <span>Trouble signing in? Contact your administrator.</span>
+        <span className="login-panel__secure"><SafetyCertificateOutlined /> Secure staff sign-in</span>
+        <span>Trouble signing in? Ask your store manager.</span>
       </footer>
     </main>
   </div>
