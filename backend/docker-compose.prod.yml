@@ -57,22 +57,18 @@ services:
 
   db:
     <<: *service
-    image: mysql:8.4
+    image: postgres:17-alpine
     container_name: ${APP_SLUG:-pos}_api_prod_db
     environment:
-      MYSQL_DATABASE: ${DB_DATABASE:?set DB_DATABASE in .env}
-      MYSQL_USER: ${DB_USERNAME:?set DB_USERNAME in .env}
-      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+      POSTGRES_DB: ${DB_DATABASE:?set DB_DATABASE in .env}
+      POSTGRES_USER: ${DB_USERNAME:?set DB_USERNAME in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
     volumes:
-      - db_data:/var/lib/mysql
-      - ./docker/mysql/my.cnf:/etc/mysql/conf.d/my.cnf:ro
+      - db_data:/var/lib/postgresql/data
     networks:
       - api_network
     healthcheck:
-      # over TCP as the app user: MySQL's first-run init server answers on the
-      # socket only, so this passes once the real server (and the user) is up
-      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysqladmin ping -h 127.0.0.1 --protocol=tcp -u $$MYSQL_USER --silent"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 30

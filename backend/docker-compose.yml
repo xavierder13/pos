@@ -42,38 +42,34 @@ services:
       - app
 
   db:
-    image: mysql:8.4
+    image: postgres:17-alpine
     container_name: ${APP_SLUG:-pos}_api_db
     # restart: unless-stopped
     environment:
-      MYSQL_DATABASE: ${DB_DATABASE}
-      MYSQL_USER: ${DB_USERNAME}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
-      - "${DB_FORWARD_PORT:-3321}:3306"
+      - "${DB_FORWARD_PORT:-5441}:5432"
     volumes:
-      - db_data:/var/lib/mysql
-      - ./docker/mysql/my.cnf:/etc/mysql/conf.d/my.cnf
+      - db_data:/var/lib/postgresql/data
     networks:
       - api_network
     healthcheck:
-      # over TCP as the app user: MySQL's first-run init server answers on the
-      # socket only, so this passes once the real server (and the user) is up
-      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysqladmin ping -h 127.0.0.1 --protocol=tcp -u $$MYSQL_USER --silent"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 30
-      start_period: 20s
+      start_period: 10s
 
-  phpmyadmin:
-    image: phpmyadmin:latest
-    container_name: ${APP_SLUG:-pos}_api_phpmyadmin
+  # database browser: System "PostgreSQL", Server "db", the DB_* user from .env
+  adminer:
+    image: adminer:latest
+    container_name: ${APP_SLUG:-pos}_api_adminer
     ports:
-      - "${PMA_PORT:-8211}:80"
+      - "${PMA_PORT:-8211}:8080"
     environment:
-      PMA_HOST: db
-      PMA_PORT: 3306
+      ADMINER_DEFAULT_SERVER: db
     networks:
       - api_network
     depends_on:
