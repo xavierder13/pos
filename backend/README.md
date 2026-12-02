@@ -52,3 +52,26 @@ docker compose exec app php artisan test
 `docker-compose.prod.yml` is a standalone stack: code and `vendor/` (`--no-dev`) are in the
 image, opcache is on, there's no phpMyAdmin, MySQL isn't published, and nginx listens on
 127.0.0.1 for a reverse proxy. Never run `down -v` on it, because that deletes the database.
+
+### Speed with many users at once
+
+Load-tested on 2026-12-02 with 300 cashiers and 40 back-office staff encoding at the same time
+(`docs/decisions.md` D12). What keeps responses short:
+
+| Piece | Setting | Where |
+|---|---|---|
+| PHP workers | `pm = static`, 32 workers (about 2 × CPU cores, ~30-60 MB each) | `docker/php/pool.conf` |
+| Cache | Redis (permissions, rate limits, session activity) | `redis` service, `CACHE_STORE=redis` |
+| MySQL memory | `innodb_buffer_pool_size` ≈ 50-70 % of the RAM left for MySQL | `docker/mysql/production.cnf` |
+| Lock waits | 10 s, then the app retries the transaction | `docker/mysql/my.cnf`, `App\Support\Tx` |
+| PHP | OPcache on, timestamps not checked | `docker/php/production.ini` |
+
+Every deploy, after the image is built and migrations run:
+
+```
+docker compose -f docker-compose.prod.yml exec app php artisan optimize   # config, routes, events, views cached
+```
+
+and in `.env`: `APP_ENV=production`, `APP_DEBUG=false`. After changing `.env`, run `optimize` again
+(cached config ignores `.env` until then). Give the server enough RAM that it never swaps: on a swapping
+machine every request stalls together, whatever the settings.

@@ -1,0 +1,11 @@
+# Production only (docker-compose.prod.yml), read after my.cnf.
+[mysqld]
+# The working set (products, stock levels, today's sales and their indexes) should sit in memory:
+# about 50-70% of the RAM left for MySQL on the server. 1G suits a 4 GB server; raise it with the server.
+innodb_buffer_pool_size = 1G
+innodb_log_buffer_size = 32M
+innodb_redo_log_capacity = 512M
+max_connections = 200
+# a slow query is logged so it can be indexed
+slow_query_log = 1
+long_query_time = 1

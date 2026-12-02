@@ -43,6 +43,10 @@ move shipped items to "Done" as one line each.
 
 ## Done
 
+- 2026-12-02 Concurrency: load test (300 cashiers + 40 back office, k6) → fixed stock-row deadlocks (one lock
+  order, rows created up front, transactions retried), fewer writes per request, Redis cache, more PHP workers,
+  MySQL tuning; production notes in `backend/README.md`. 148 backend tests.
+
 - 2026-12-01 (3) Admin reset of a user's POS PIN (audited); lot / batch & expiry and serial-number tracking per
   product (receive, PO receiving, adjust, transfer, FEFO on sales, exact put-back on void / return, serial scan
   at the till, Inventory → Lots & serials with an expiry list; counts skip serial products); BIR CSV exports

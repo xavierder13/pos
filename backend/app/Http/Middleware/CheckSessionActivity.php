@@ -16,12 +16,18 @@ use Symfony\Component\HttpFoundation\Response;
  * Either way the token is deleted. A call with `X-Session-Check: passive`
  * (the SPA's background checks: unread count, idle confirmation) is checked
  * but doesn't count as activity. The SPA signs out on these two messages.
+ *
+ * Activity is written at most once every TOUCH_EVERY seconds per token, not on every call: a busy
+ * register makes many calls a minute, and a cache write each time is load on the cache store for
+ * nothing. The idle check adds the same margin, so a session never ends early, at most that much late.
  */
 class CheckSessionActivity
 {
     public const IDLE_MESSAGE = 'Your session has expired due to inactivity.';
 
     public const LIFETIME_MESSAGE = 'Your session has expired.';
+
+    public const TOUCH_EVERY = 60;
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -40,11 +46,17 @@ class CheckSessionActivity
         }
 
         $last = Cache::get(self::key($token->id));
-        if ($last && $now - (int) $last >= $settings['idle_timeout_minutes'] * 60) {
+        // no record (cache restarted or cleared) on a token older than the idle limit: we can't show it was
+        // active, so it ends (fail closed); the person signs in again
+        $idleLimit = $settings['idle_timeout_minutes'] * 60 + self::TOUCH_EVERY;
+        if (! $last && $token->created_at && $now - $token->created_at->getTimestamp() >= $idleLimit) {
+            return $this->end($token, self::IDLE_MESSAGE);
+        }
+        if ($last && $now - (int) $last >= $idleLimit) {
             return $this->end($token, self::IDLE_MESSAGE);
         }
 
-        if (! $last || $request->header('X-Session-Check') !== 'passive') {
+        if (! $last || ($request->header('X-Session-Check') !== 'passive' && $now - (int) $last >= self::TOUCH_EVERY)) {
             self::touch($token->id);
         }
 

@@ -16,9 +16,9 @@ use App\Models\Terminal;
 use App\Models\User;
 use App\Services\Inventory\InventoryService;
 use App\Support\Money;
+use App\Support\Tx;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Sales and returns (pos-domain → sales-payments, money-tax, ph-compliance).
@@ -87,7 +87,7 @@ class SaleService
             return $this->load($existing);   // the register retried: same id = same sale
         }
 
-        return DB::transaction(function () use ($data, $user) {
+        return Tx::run(function () use ($data, $user) {
             $settings = StoreSetting::current();
             $terminal = Terminal::lockForUpdate()->findOrFail($data['terminal_id']);
             if ($existing = Sale::find($data['id'])) {
@@ -239,7 +239,7 @@ class SaleService
 
     public function void(Sale $sale, string $reason, User $user): Sale
     {
-        return DB::transaction(function () use ($sale, $reason, $user) {
+        return Tx::run(function () use ($sale, $reason, $user) {
             $sale = Sale::lockForUpdate()->findOrFail($sale->id);
             if ($sale->isReturn()) {
                 throw new BusinessRuleException('A return can\'t be voided.');
@@ -254,17 +254,18 @@ class SaleService
                 throw new BusinessRuleException('Items of this sale were returned: it can\'t be voided.');
             }
 
+            // lock order as in complete() and createReturn(): customer, then stock levels (no deadlock cycle)
+            if ($sale->customer_id && ($sale->points_earned || $sale->points_redeemed)) {
+                $customer = Customer::lockForUpdate()->find($sale->customer_id);
+                $customer?->forceFill(['points' => $customer->points - $sale->points_earned + $sale->points_redeemed])->save();
+            }
+
             $back = [];
             foreach ($sale->lines as $line) {
                 $back[] = ['product_id' => $line->product_id, 'quantity' => (string) $line->quantity,
                     'track' => ['serials' => $line->serials ?? [], 'lots' => $line->lots ?? []]];
             }
             $this->inventory->postSystem('void', $sale->location_id, $user->id, $back, ['sale_id' => $sale->id, 'reference' => $sale->number, 'note' => $reason]);
-
-            if ($sale->customer_id && ($sale->points_earned || $sale->points_redeemed)) {
-                $customer = Customer::lockForUpdate()->find($sale->customer_id);
-                $customer?->forceFill(['points' => $customer->points - $sale->points_earned + $sale->points_redeemed])->save();
-            }
 
             $sale->update(['status' => 'voided', 'voided_at' => now(), 'voided_by' => $user->id, 'void_reason' => $reason]);
             activity('Sales')->event('voided')->withProperties(['sale_id' => $sale->id, 'number' => $sale->number, 'total' => $sale->total, 'reason' => $reason])
@@ -285,7 +286,7 @@ class SaleService
             return $this->load($existing);
         }
 
-        return DB::transaction(function () use ($original, $data, $user) {
+        return Tx::run(function () use ($original, $data, $user) {
             $approver = ManagerOverride::approve($data['override_pin'] ?? null, 'sale-return', $user, 'A return');
             $original = Sale::lockForUpdate()->findOrFail($original->id);
             if ($original->isReturn() || $original->status !== 'completed') {

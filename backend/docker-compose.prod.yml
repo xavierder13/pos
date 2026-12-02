@@ -35,11 +35,31 @@ services:
       - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini:ro
       - ./docker/php/production.ini:/usr/local/etc/php/conf.d/zz-production.ini:ro
       - ./docker/php/pool.conf:/usr/local/etc/php-fpm.d/zz-pool.conf:ro
+    environment:
+      CACHE_STORE: ${CACHE_STORE:-redis}
+      REDIS_HOST: ${REDIS_HOST:-redis}
     networks:
       - api_network
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  redis:
+    <<: *service
+    image: redis:7-alpine
+    container_name: ${APP_SLUG:-pos}_api_prod_redis
+    # a cache only (sessions are tokens in MySQL, queues stay in MySQL): no persistence needed.
+    # noeviction: session activity and PIN / login limits must not be silently dropped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    networks:
+      - api_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   nginx:
     <<: *service
@@ -67,6 +87,7 @@ services:
     volumes:
       - db_data:/var/lib/mysql
       - ./docker/mysql/my.cnf:/etc/mysql/conf.d/my.cnf:ro
+      - ./docker/mysql/production.cnf:/etc/mysql/conf.d/zz-production.cnf:ro
     networks:
       - api_network
     healthcheck:

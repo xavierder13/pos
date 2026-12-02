@@ -53,6 +53,13 @@ return [
     'expiration' => null,
 
     /*
+    | Off: Sanctum would otherwise write personal_access_tokens.last_used_at on EVERY request (a row
+    | write per call on a busy register). Nothing reads it: idle time is tracked by CheckSessionActivity,
+    | the last sign-in by users.last_login_at.
+    */
+    'last_used_at' => env('SANCTUM_LAST_USED_AT', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Token Prefix
     |--------------------------------------------------------------------------

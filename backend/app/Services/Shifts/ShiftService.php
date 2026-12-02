@@ -10,8 +10,8 @@ use App\Models\Shift;
 use App\Models\Terminal;
 use App\Models\User;
 use App\Support\ListSort;
+use App\Support\Tx;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\DB;
 
 // Cash drawer sessions (pos-domain → shifts-audit). One open shift per terminal (the terminal row is
 // locked while opening). The X reading is the live report of an open shift; closing it computes the
@@ -48,7 +48,7 @@ class ShiftService
 
     public function open(int $terminalId, int $openingFloat, User $user): Shift
     {
-        return DB::transaction(function () use ($terminalId, $openingFloat, $user) {
+        return Tx::run(function () use ($terminalId, $openingFloat, $user) {
             $terminal = Terminal::lockForUpdate()->findOrFail($terminalId);
             if (! $terminal->active) {
                 throw new BusinessRuleException("{$terminal->name} is inactive.");
@@ -72,7 +72,7 @@ class ShiftService
     {
         $amount = $type === 'no_sale' ? 0 : (int) $amount;
 
-        return DB::transaction(function () use ($shift, $type, $amount, $reason, $user) {
+        return Tx::run(function () use ($shift, $type, $amount, $reason, $user) {
             $shift = Shift::lockForUpdate()->findOrFail($shift->id);
             if (! $shift->isOpen()) {
                 throw new BusinessRuleException('This shift is closed.');
@@ -94,7 +94,7 @@ class ShiftService
      */
     public function close(Shift $shift, int $countedCash, ?string $notes, User $user): Shift
     {
-        return DB::transaction(function () use ($shift, $countedCash, $notes, $user) {
+        return Tx::run(function () use ($shift, $countedCash, $notes, $user) {
             $shift = Shift::lockForUpdate()->findOrFail($shift->id);
             if (! $shift->isOpen()) {
                 throw new BusinessRuleException('This shift is already closed.');

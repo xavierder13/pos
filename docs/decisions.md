@@ -58,3 +58,13 @@ A web page can't reach a USB / network receipt printer or kick a drawer. A tiny 
 till (127.0.0.1, origin allow-list) receives plain receipt text and sends ESC/POS. The register keeps the
 browser print dialog as the default and as the fallback, so a till without the agent still prints.
 
+## D12 · Built for many tills posting at once (2026-12-02)
+A load test (300 cashiers + 40 back-office staff on the local stack) kept every number exact but showed queues
+and failures: 5 PHP workers capped throughput at ~44 requests/s, stock documents locked rows in typed order
+(and created missing rows mid-transaction), so they deadlocked with sales and failed with 500s, and every request
+wrote twice (session activity in the MySQL cache, Sanctum's `last_used_at`). Now: one lock order for all stock
+writes + `Tx::run()` retries; session activity written at most once a minute (an idle session may last up to a
+minute longer, never shorter; with no record, as after a cache restart, a token older than the idle limit ends: fail
+closed); `last_used_at` off (nothing read it); cache in Redis (`noeviction`: nothing of it is silently dropped); more PHP workers (16 dev,
+32 static in production); MySQL lock waits 10 s (fail fast, retry) and a production buffer pool. Durability stays
+(`innodb_flush_log_at_trx_commit = 1`): a completed sale must survive a crash.

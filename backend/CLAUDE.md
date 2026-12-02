@@ -40,7 +40,7 @@ app/Http/Requests/<Module>/*Request.php              validation (authorize() tru
 app/Http/Resources/<Module>/*Resource.php            response shape
 app/Services/<Module>/*Service.php                   business logic, DB::transaction, BusinessRuleException
 app/Models/                                          Eloquent models (Role extends spatie's, audited)
-app/Support/Rbac.php, ListSort.php, Money.php        constants, server-side column sort, integer money (bcmath, allocate)
+app/Support/Rbac.php, ListSort.php, Money.php, Tx.php  constants, column sort, integer money (bcmath), retried transactions
 app/Services/Sales/SaleCalculator.php                 the sale maths (twin of frontend utils/saleMath.js: change both)
 app/Services/Sales/LocalDay.php                       store-timezone days for reports / date filters
 database/seeders/<Module>PermissionSeeder.php        the only source of permission names
@@ -55,7 +55,9 @@ routes/api.php                                       every route, grouped per mo
   (`a|b` = either one). There is no per-module middleware class.
 - **Controllers stay thin.** No business logic or queries beyond a trivial lookup.
 - **Services** wrap multi-step writes in `DB::transaction()`, use `lockForUpdate()` for
-  state other requests may change at the same time, and throw
+  state other requests may change at the same time (a write that locks rows many tills share,
+  such as stock, sales, shifts and POs, uses `App\Support\Tx::run()`: retried on a deadlock; lock
+  in a fixed order, see pos-domain catalog-inventory), and throw
   `App\Exceptions\BusinessRuleException('user-facing message')` (rendered as 422 `{ message }`,
   or the status passed in). Never return error arrays.
 - **Lists** that can grow are paginated server-side: `?page=&per_page=` (max 100), filters,

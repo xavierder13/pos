@@ -10,8 +10,8 @@ use App\Models\StockDocument;
 use App\Models\Supplier;
 use App\Services\Inventory\InventoryService;
 use App\Support\Money;
+use App\Support\Tx;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\DB;
 
 // Purchase orders: a draft is edited freely; "order" sends it (no more edits); each delivery posts a
 // stock receipt (RCV, linked to the PO, unit costs → product cost) and moves the status to partial or
@@ -48,7 +48,7 @@ class PurchaseOrderService
      */
     public function create(array $data, int $userId): PurchaseOrder
     {
-        return DB::transaction(function () use ($data, $userId) {
+        return Tx::run(function () use ($data, $userId) {
             $this->checkParties($data);
             $po = PurchaseOrder::create([
                 'number' => 'TMP-'.bin2hex(random_bytes(8)), 'supplier_id' => $data['supplier_id'], 'location_id' => $data['location_id'],
@@ -66,7 +66,7 @@ class PurchaseOrderService
      */
     public function update(PurchaseOrder $po, array $data): PurchaseOrder
     {
-        return DB::transaction(function () use ($po, $data) {
+        return Tx::run(function () use ($po, $data) {
             $po = PurchaseOrder::lockForUpdate()->findOrFail($po->id);
             $this->mustBe($po, ['draft'], 'Only a draft can be edited.');
             $this->checkParties($data);
@@ -87,7 +87,7 @@ class PurchaseOrderService
 
     public function order(PurchaseOrder $po): PurchaseOrder
     {
-        return DB::transaction(function () use ($po) {
+        return Tx::run(function () use ($po) {
             $po = PurchaseOrder::lockForUpdate()->findOrFail($po->id);
             $this->mustBe($po, ['draft'], 'This order was already sent.');
             $po->update(['status' => 'ordered', 'ordered_at' => now()]);
@@ -98,7 +98,7 @@ class PurchaseOrderService
 
     public function cancel(PurchaseOrder $po): PurchaseOrder
     {
-        return DB::transaction(function () use ($po) {
+        return Tx::run(function () use ($po) {
             $po = PurchaseOrder::lockForUpdate()->findOrFail($po->id);
             $this->mustBe($po, ['draft', 'ordered'], 'Only an order with nothing received can be cancelled.');
             $po->update(['status' => 'cancelled']);
@@ -114,7 +114,7 @@ class PurchaseOrderService
      */
     public function receive(PurchaseOrder $po, array $data, int $userId): StockDocument
     {
-        return DB::transaction(function () use ($po, $data, $userId) {
+        return Tx::run(function () use ($po, $data, $userId) {
             $po = PurchaseOrder::lockForUpdate()->findOrFail($po->id);
             $this->mustBe($po, ['ordered', 'partial'], 'Send the order before receiving it.');
             $lines = PurchaseOrderLine::where('purchase_order_id', $po->id)->lockForUpdate()->with('product:id,name')->get()->keyBy('id');

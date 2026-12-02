@@ -13,10 +13,10 @@ use App\Models\StockSerial;
 use App\Models\Supplier;
 use App\Services\Sales\LocalDay;
 use App\Support\ListSort;
+use App\Support\Tx;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 // The stock ledger (pos-domain → areas/catalog-inventory.md). Every change is a StockDocument with
 // StockMovement lines, written with the StockLevel cache in ONE transaction, the level row locked
@@ -183,13 +183,14 @@ class InventoryService
      */
     public function receive(array $data, int $userId): StockDocument
     {
-        return DB::transaction(function () use ($data, $userId) {
+        return Tx::run(function () use ($data, $userId) {
             $location = $this->activeLocation($data['location_id']);
             if (! empty($data['supplier_id'])) {
                 $data['supplier'] = Supplier::findOrFail($data['supplier_id'])->name;
             }
             $doc = $this->newDocument('receipt', $location->id, $userId, $data);
-            foreach ($data['lines'] as $line) {
+            $lines = $this->inLockOrder($data['lines'], [$location->id]);
+            foreach ($lines as $line) {
                 $product = $this->trackedProduct($line['product_id']);
                 $cost = $line['unit_cost'] ?? null;
                 $this->moveLine($doc, $product, $location->id, (string) $line['quantity'], $cost, $line, short: false);
@@ -209,10 +210,10 @@ class InventoryService
      */
     public function opening(array $data, int $userId): StockDocument
     {
-        return DB::transaction(function () use ($data, $userId) {
+        return Tx::run(function () use ($data, $userId) {
             $location = $this->activeLocation($data['location_id']);
             $doc = $this->newDocument('opening', $location->id, $userId, $data);
-            foreach ($data['lines'] as $line) {
+            foreach ($this->inLockOrder($data['lines'], [$location->id]) as $line) {
                 $product = $this->trackedProduct($line['product_id']);
                 $this->moveLine($doc, $product, $location->id, (string) $line['quantity'], $line['unit_cost'] ?? null, $line, short: false);
             }
@@ -229,10 +230,10 @@ class InventoryService
      */
     public function adjust(array $data, int $userId): StockDocument
     {
-        return DB::transaction(function () use ($data, $userId) {
+        return Tx::run(function () use ($data, $userId) {
             $location = $this->activeLocation($data['location_id']);
             $doc = $this->newDocument('adjustment', $location->id, $userId, $data);
-            foreach ($data['lines'] as $line) {
+            foreach ($this->inLockOrder($data['lines'], [$location->id]) as $line) {
                 $product = $this->trackedProduct($line['product_id']);
                 $this->moveLine($doc, $product, $location->id, (string) $line['quantity'], null, $line, short: false, refuseNegative: $product->name);
             }
@@ -252,11 +253,11 @@ class InventoryService
             throw new BusinessRuleException('Choose two different locations.');
         }
 
-        return DB::transaction(function () use ($data, $userId) {
+        return Tx::run(function () use ($data, $userId) {
             $from = $this->activeLocation($data['location_id']);
             $to = $this->activeLocation($data['to_location_id']);
             $doc = $this->newDocument('transfer', $from->id, $userId, $data + ['to_location_id' => $to->id]);
-            foreach ($data['lines'] as $line) {
+            foreach ($this->inLockOrder($data['lines'], [$from->id, $to->id]) as $line) {
                 $product = $this->trackedProduct($line['product_id']);
                 $qty = (string) $line['quantity'];
                 $out = $this->moveLine($doc, $product, $from->id, bcmul($qty, '-1', 3), null, $line, short: false, refuseNegative: $product->name);
@@ -308,7 +309,8 @@ class InventoryService
         }
 
         $doc = $this->newDocument($type, $locationId, $userId, $meta);
-        uasort($lines, fn ($a, $b) => $a['product_id'] <=> $b['product_id']);   // a fixed lock order: two tills can't deadlock
+        uasort($lines, fn ($a, $b) => $a['product_id'] <=> $b['product_id']);   // keys kept: the caller maps pieces back by index
+        $this->lockLevels(array_map(fn ($l) => [(int) $l['product_id'], $locationId], $lines));
         $pieces = [];
         foreach ($lines as $i => $l) {
             $pieces[$i] = $this->moveLine($doc, $products[$l['product_id']], $locationId, (string) $l['quantity'], null,
@@ -316,6 +318,20 @@ class InventoryService
         }
 
         return [$doc, $pieces];
+    }
+
+    /**
+     * On hand at one location with those levels locked in the shared lock order (see lockLevels()), for a
+     * caller that reads before it posts in the same transaction (stock counts).
+     *
+     * @param  array<int, int>  $productIds
+     * @return array<int, string>
+     */
+    public function lockedOnHand(int $locationId, array $productIds): array
+    {
+        $this->lockLevels(array_map(fn ($id) => [(int) $id, $locationId], $productIds));
+
+        return $this->onHand($locationId, $productIds);
     }
 
     /**
@@ -337,6 +353,59 @@ class InventoryService
     /**
      * @param  array<string, mixed>  $data
      */
+    /**
+     * A typed document's lines sorted by product, with every level they touch locked first (see lockLevels()).
+     * Sorting also orders the product rows a receipt updates (last cost).
+     *
+     * @param  array<int, array<string, mixed>>  $lines
+     * @param  array<int, int>  $locationIds
+     * @return array<int, array<string, mixed>>
+     */
+    private function inLockOrder(array $lines, array $locationIds): array
+    {
+        usort($lines, fn ($a, $b) => (int) $a['product_id'] <=> (int) $b['product_id']);
+        $pairs = [];
+        foreach ($lines as $l) {
+            foreach ($locationIds as $loc) {
+                $pairs[] = [(int) $l['product_id'], $loc];
+            }
+        }
+        $this->lockLevels($pairs);
+
+        return $lines;
+    }
+
+    /**
+     * Locks every stock level a document will change BEFORE any changes, in one fixed order for every kind
+     * of document (product, then location): two documents then never each hold a row the other waits for
+     * (a deadlock). Missing rows are created first with insertOrIgnore, so two first-time writers of the
+     * same product at a location both go through (firstOrCreate inside the lock order could deadlock).
+     *
+     * @param  array<int, array{0:int, 1:int}>  $pairs  [product_id, location_id]
+     */
+    private function lockLevels(array $pairs): void
+    {
+        $pairs = collect($pairs)->unique(fn ($p) => $p[0].':'.$p[1])->sort(fn ($a, $b) => $a <=> $b)->values();
+        if ($pairs->isEmpty()) {
+            return;
+        }
+
+        $have = StockLevel::whereIn('product_id', $pairs->pluck(0)->unique()->all())
+            ->whereIn('location_id', $pairs->pluck(1)->unique()->all())
+            ->get(['product_id', 'location_id'])->mapWithKeys(fn ($l) => [$l->product_id.':'.$l->location_id => true]);
+        $missing = $pairs->reject(fn ($p) => isset($have[$p[0].':'.$p[1]]));
+        if ($missing->isNotEmpty()) {
+            $now = now();
+            StockLevel::insertOrIgnore($missing->map(fn ($p) => [
+                'product_id' => $p[0], 'location_id' => $p[1], 'quantity' => 0, 'created_at' => $now, 'updated_at' => $now,
+            ])->all());
+        }
+
+        foreach ($pairs as [$productId, $locationId]) {
+            StockLevel::where('product_id', $productId)->where('location_id', $locationId)->lockForUpdate()->value('id');
+        }
+    }
+
     private function newDocument(string $type, int $locationId, int $userId, array $data): StockDocument
     {
         $doc = StockDocument::create([
@@ -395,8 +464,12 @@ class InventoryService
             throw new BusinessRuleException('A line has a zero quantity.');
         }
 
-        StockLevel::firstOrCreate(['product_id' => $productId, 'location_id' => $locationId], ['quantity' => 0]);
+        // already locked by lockLevels() in the document's lock order; this re-read only returns the row
         $level = StockLevel::where('product_id', $productId)->where('location_id', $locationId)->lockForUpdate()->first();
+        if (! $level) {
+            $this->lockLevels([[$productId, $locationId]]);
+            $level = StockLevel::where('product_id', $productId)->where('location_id', $locationId)->lockForUpdate()->firstOrFail();
+        }
         $balance = bcadd((string) $level->quantity, $quantity, 3);
 
         if ($refuseNegative !== null && bccomp($balance, '0', 3) < 0) {

@@ -7,8 +7,8 @@ use App\Models\Location;
 use App\Models\Product;
 use App\Models\StockCount;
 use App\Models\StockCountLine;
+use App\Support\Tx;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\DB;
 
 // Stock counts: a sheet of products for one location (expected = on hand when made), counts typed in
 // while it's a draft, then posted: each counted line's variance is taken against on hand AT POSTING
@@ -45,7 +45,7 @@ class StockCountService
      */
     public function create(array $data, int $userId): StockCount
     {
-        return DB::transaction(function () use ($data, $userId) {
+        return Tx::run(function () use ($data, $userId) {
             $location = Location::findOrFail($data['location_id']);
             if (! $location->active) {
                 throw new BusinessRuleException("{$location->name} is inactive.");
@@ -76,7 +76,7 @@ class StockCountService
      */
     public function saveCounts(StockCount $count, array $lines, ?string $note): StockCount
     {
-        return DB::transaction(function () use ($count, $lines, $note) {
+        return Tx::run(function () use ($count, $lines, $note) {
             $count = StockCount::lockForUpdate()->findOrFail($count->id);
             $this->mustBeDraft($count);
             foreach ($lines as $l) {
@@ -93,7 +93,7 @@ class StockCountService
 
     public function post(StockCount $count, int $userId): StockCount
     {
-        return DB::transaction(function () use ($count, $userId) {
+        return Tx::run(function () use ($count, $userId) {
             $count = StockCount::lockForUpdate()->findOrFail($count->id);
             $this->mustBeDraft($count);
             $lines = $count->lines()->whereNotNull('counted_quantity')->get();
@@ -101,7 +101,7 @@ class StockCountService
                 throw new BusinessRuleException('Nothing is counted yet.');
             }
 
-            $onHand = $this->inventory->onHand($count->location_id, $lines->pluck('product_id')->all(), lock: true);
+            $onHand = $this->inventory->lockedOnHand($count->location_id, $lines->pluck('product_id')->all());
             $variances = [];
             foreach ($lines as $line) {
                 $variance = bcsub((string) $line->counted_quantity, $onHand[$line->product_id], 3);

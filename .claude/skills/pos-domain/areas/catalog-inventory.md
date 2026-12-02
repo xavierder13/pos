@@ -9,6 +9,12 @@
   `stock_movements` (signed decimal(12,3) qty, `balance_after`, unit_cost) → `stock_levels` cache per
   product × location. All writes go through `App\Services\Inventory\InventoryService::move()`
   (level row `lockForUpdate`, one transaction per document, bcmath for decimals).
+- **Lock order (many tills at once)**: every document locks all the levels it will touch FIRST, sorted by
+  (product, location), via `lockLevels()` (`inLockOrder()` for typed documents, `postLines()` for sales /
+  returns / voids / counts); missing level rows are created there with `insertOrIgnore`, never `firstOrCreate`
+  mid-document. Sales lock terminal → customer → levels; voids customer → levels. The writing services run in
+  `App\Support\Tx::run()`, which retries a deadlock / lock-wait victim (3 tries). A new stock-writing path
+  keeps this order or two documents deadlock under load (seen in the 2026-12-02 load test: 500s).
 - Rules in code: adjustments and transfers refuse going below zero; receipts update the product's cost;
   a product or location with movements can't be deleted (deactivate); low stock is per location
   (`/inventory/low-stock`), never summed.
