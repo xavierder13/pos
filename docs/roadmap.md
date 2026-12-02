@@ -24,6 +24,15 @@ Ordered by what a PH store needs on day one; items 1–3 need nothing from the c
 6. Quick-service F&B: dine-in / take-out, order number, kitchen ticket, optional service charge.
 7. At BIR registration time (accountant / consultant): exact e-journal and e-sales file formats, invoice
    wording and the PTU / acknowledgement application. The POS already keeps what they ask for.
+8. **Connect the POS to the ERP** (`~/projects/erp`, SAP Business One-style; user, 2026-12-02). Common split, as
+   SAP B1 + a store POS do it: the ERP owns master data and the books, the POS owns the till.
+   - ERP → POS: items and prices, customers (business partners), warehouses ↔ locations, tax codes.
+   - POS → ERP: each closed shift / Z reading as a sales summary (A/R invoice or journal entry per till per day,
+     payments by method as incoming payments), returns as credit memos, stock moved by sales.
+   - Purchasing and stock receipts: in one system only (decide which), the other reads them.
+   - How: an API client on each side with a service account and its own permission, idempotent pushes (the
+     sale's ULID / the Z number as the key) so a retry never books twice, a sync log page with retry.
+   Questions below must be answered before building.
 
 ## Decisions
 
@@ -53,6 +62,10 @@ Settled 2026-12-02 from common PH practice (the user has no BIR background and a
   1 point = ₱1.
 
 ## Open questions (for the user)
+
+- POS ↔ ERP: which system owns items, prices, stock and purchasing? Post sales to the ERP per sale, per Z
+  reading, or per day? Same server / database host, or over the network? Is the ERP the books of record
+  (then it may need BIR CAS registration, not the POS)?
 
 - Product / brand name for the website (now the placeholder "Kahero POS")? Where should demo requests go
   (email, CRM, or an API endpoint in this backend)?
