@@ -509,3 +509,7 @@ button:focus-visible,
 .qr-setting { display: flex; gap: 16px; align-items: flex-start; }
 .qr-setting__img, .qr-setting__empty { width: 128px; height: 128px; border: 1px solid var(--border); border-radius: 8px; object-fit: contain; background: #fff; }
 .qr-setting__empty { display: flex; align-items: center; justify-content: center; font-size: 40px; color: var(--faint); }
+
+/* Help Center: a walkthrough phase is a clickable row (pages/help/HelpArticlePage) */
+.help-step-link { background: var(--surface); transition: border-color .15s, background .15s; }
+.help-step-link:hover { border-color: var(--accent) !important; background: var(--accent-faint); }

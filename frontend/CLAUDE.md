@@ -128,8 +128,9 @@ Containers `pos_web_*`, ports dev 5210 / prod 3210.
 - **Dates**: `formatDate` / `formatDateTime` from `utils/formatDate.js`.
 - **Money**: integer cents everywhere; show with `formatMoney`, wrap amounts in `className="money"`
   (tabular figures). Never `toFixed` on floats.
-- **Menu sections**: `config/menu.jsx` groups entries with `{ type: 'group' }` (Sell / Back office /
-  Settings). `make module` adds to Back office; move the entry if it belongs elsewhere.
+- **Menu groups**: `config/menu.jsx` puts each module's pages in a collapsible group with an icon (Sales,
+  Inventory, Purchasing, Catalog, Reports, Setup, Administration), as in the ERP; only the current page's group
+  starts open. `make module` adds a top-level entry: move it into its module's group.
 - **Touch**: screens cashiers use need ≥ 40px tap targets; `index.css` enlarges row actions and menu
   items on `(pointer: coarse)`.
 

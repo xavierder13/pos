@@ -4,7 +4,7 @@
 // targets), the sale on the right (customer, senior / PWD, lines with − / + and typed quantities for
 // weighed items, totals with the PH VAT breakdown, Hold / Discount / Void, and a large Pay button).
 //
-// The till is a terminal (Settings → Terminals), remembered per browser. Selling needs an open shift on
+// The till is a terminal (Setup → Terminals), remembered per browser. Selling needs an open shift on
 // it; the shift button shows the X reading, pay-in / pay-out and closing (Z reading). Payment completes
 // the sale on the server (POST /sales), which prices it again with the same maths (utils/saleMath.js),
 // numbers it, moves the stock and prints from what it stored. Held tickets are kept on the server so
@@ -330,7 +330,7 @@ const RegisterPage = () => {
   if (catalog.state === 'ready' && catalog.terminals.length === 0) {
     return (
       <Result className="reg-setup" status="info" icon={<DesktopOutlined />} title="No terminal yet"
-        subTitle="A register sells as a terminal of a store. Add one in Settings → Terminals, then come back."
+        subTitle="A register sells as a terminal of a store. Add one in Setup → Terminals, then come back."
         extra={<Button type="primary" onClick={loadCatalog}>Check again</Button>} />
     );
   }

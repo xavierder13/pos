@@ -1,5 +1,5 @@
 // src/pages/register/DiscountModal.jsx — a % discount on the whole sale. Above the store's limit
-// (Settings → Store: max_discount_bp) a user with sale-discount-override applies it, or a supervisor types
+// (Setup → Store: max_discount_bp) a user with sale-discount-override applies it, or a supervisor types
 // their POS PIN (kept with the ticket and checked by the server when the sale completes: ManagerOverride).
 
 import { useState } from 'react';

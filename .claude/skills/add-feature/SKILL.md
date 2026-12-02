@@ -40,5 +40,6 @@ colours via `COLORS`; dialogs `keyboard={false}`. Touch targets ≥ 40px on scre
 Run `make test`, `make pint`, `make lint`, and the build. Then, in this order:
 1. `code-reviewer` agent on the change (report-only).
 2. `feature-tester` agent (runs the checks + `/verify` screenshots of the new pages).
-Fix confirmed findings, then update `docs/roadmap.md` (move the item to Done, one line) and add a
+Fix confirmed findings, update the Help Center (`frontend/src/config/helpGuide.js`: the feature's
+article + any walkthrough phase it changes; the user requires it for every feature), then update `docs/roadmap.md` (move the item to Done, one line) and add a
 `docs/decisions.md` entry only if a real design choice was made. Commit only when the user asks.

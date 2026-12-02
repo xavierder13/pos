@@ -53,6 +53,8 @@ const LotSerialPage = lazy(() => import('../pages/inventory/LotSerialPage'));
 const CountView = lazy(() => import('../pages/inventory/CountView'));
 const ModifierGroupIndex = lazy(() => import('../pages/modifier_groups/ModifierGroupIndex'));
 const ModifierGroupView = lazy(() => import('../pages/modifier_groups/ModifierGroupView'));
+const HelpCenterPage = lazy(() => import('../pages/help/HelpCenterPage'));
+const HelpArticlePage = lazy(() => import('../pages/help/HelpArticlePage'));
 // [make:module imports]
 
 const permissionRoutes = [
@@ -61,6 +63,8 @@ const permissionRoutes = [
   { permissions: [], path: '/notifications', element: <NotificationsPage /> },
   { permissions: [], path: '/approvals', element: <ApprovalIndex /> },
   { permissions: [], path: '/approvals/:id', element: <ApprovalView /> },
+  { permissions: [], path: '/help', element: <HelpCenterPage /> },
+  { permissions: [], path: '/help/:articleId', element: <HelpArticlePage /> },
 
   // ── Sell ──
   { permissions: [REGISTER_PERMISSION], path: REGISTER_PATH, element: <RegisterPage />, layout: 'register' },

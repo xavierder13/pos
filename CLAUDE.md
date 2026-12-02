@@ -54,6 +54,8 @@ site :8213. Sample data: `make seed-demo`.
 
 `make test` + `make pint` (backend) · `make lint` + build (frontend) pass, and the feature is
 reachable: route, menu entry, permission seeded, test. UI changes: `/verify` screenshots looked at.
+**Help Center updated** (user rule): the feature's article in `frontend/src/config/helpGuide.js`
+(new or edited, button names as on screen) and any walkthrough phase it changes.
 
 ## Where facts go (one home each)
 

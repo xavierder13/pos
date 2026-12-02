@@ -9,10 +9,11 @@
 import { Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, Breadcrumb, Button, Dropdown, Flex, Grid, Layout, Menu, Spin, Typography } from 'antd';
-import { BellOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, ShopOutlined, UserOutlined } from '@ant-design/icons';
+import { BellOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, QuestionCircleOutlined, ShopOutlined, UserOutlined } from '@ant-design/icons';
 import menu, { REGISTER_PATH, REGISTER_PERMISSION, extraTitles, findTrail, flattenMenu } from '../config/menu';
 import MenuSearch from '../components/MenuSearch';
 import NotificationBell from '../components/NotificationBell';
+import HelpAssistant from '../components/HelpAssistant';
 import SessionTimeout from '../components/SessionTimeout';
 import StatusClock from '../components/StatusClock';
 import useAuth from '../hooks/useAuth';
@@ -86,6 +87,7 @@ const MainLayout = () => {
       { type: 'divider' },
       { key: 'profile', icon: <UserOutlined />, label: 'My Profile', onClick: () => navigate('/profile') },
       { key: 'notifications', icon: <BellOutlined />, label: 'Notifications', onClick: () => navigate('/notifications') },
+      { key: 'help', icon: <QuestionCircleOutlined />, label: 'Help Center', onClick: () => navigate('/help') },
       { key: 'logout', icon: <LogoutOutlined />, label: 'Sign out', danger: true, onClick: () => confirmSignOut() },
     ],
   };
@@ -128,6 +130,7 @@ const MainLayout = () => {
           {canSell && isMobile && (
             <Button type="primary" icon={<ShopOutlined />} onClick={() => navigate(REGISTER_PATH)} aria-label="Open Register" />
           )}
+          <HelpAssistant />
           <NotificationBell />
           <Dropdown menu={userMenu} placement="bottomRight" trigger={['click']}>
             <div className="app-user">

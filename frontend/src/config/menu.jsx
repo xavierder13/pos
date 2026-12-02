@@ -7,13 +7,12 @@
 // - permissions: any one of them shows the entry ([] / absent = everyone;
 //   the Administrator sees everything)
 // - a group (children) shows when one of its children does
-// - { type: 'group', key, label, children } is a section heading in the sidebar
-//   (Sell / Back office / Settings), not a clickable entry
+// - an entry with children is a collapsible module group (Sales, Inventory, …), as in the ERP:
+//   only the group of the current page starts open, so the menu fits without scrolling
 
 import {
-  BarChartOutlined, BarcodeOutlined, ControlOutlined, DesktopOutlined, FieldTimeOutlined, FileTextOutlined, IdcardOutlined, OrderedListOutlined, ShoppingCartOutlined, TruckOutlined,
-  DatabaseOutlined, EnvironmentOutlined, FileDoneOutlined, HistoryOutlined, TagsOutlined,
-  AppstoreOutlined, AuditOutlined, CheckSquareOutlined, ClockCircleOutlined, DashboardOutlined, NodeIndexOutlined, KeyOutlined, SafetyOutlined, SettingOutlined, ShopOutlined, TeamOutlined,
+  AuditOutlined, BarChartOutlined, CheckSquareOutlined, ClockCircleOutlined, DashboardOutlined, InboxOutlined, KeyOutlined, NodeIndexOutlined,
+  QuestionCircleOutlined, SafetyOutlined, SettingOutlined, ShopOutlined, ShoppingCartOutlined, TagsOutlined, TeamOutlined, ToolOutlined,
 } from '@ant-design/icons';
 
 // the cashier's sell screen: full screen, outside the back-office shell
@@ -22,81 +21,71 @@ export const REGISTER_PERMISSION = 'register-use';
 
 const menu = [
   { key: 'dashboard', label: 'Dashboard', icon: <DashboardOutlined />, path: '/' },
+  { key: 'approvals', label: 'Approvals', icon: <CheckSquareOutlined />, path: '/approvals' },
   {
-    type: 'group',
-    key: 'sell',
-    label: 'Sell',
+    key: 'sell', label: 'Sales', icon: <ShopOutlined />,
     children: [
-      { key: 'register', label: 'Register', icon: <ShopOutlined />, path: REGISTER_PATH, permissions: [REGISTER_PERMISSION] },
-      { key: 'sales', label: 'Sales', icon: <FileTextOutlined />, path: '/sales', permissions: ['sale-list', 'sale-return'] },
-      { key: 'shifts', label: 'Shifts', icon: <FieldTimeOutlined />, path: '/shifts', permissions: ['shift-list'] },
-      { key: 'customers', label: 'Customers', icon: <IdcardOutlined />, path: '/customers', permissions: ['customer-list'] },
+      { key: 'register', label: 'Register', path: REGISTER_PATH, permissions: [REGISTER_PERMISSION] },
+      { key: 'sales', label: 'Sales', path: '/sales', permissions: ['sale-list', 'sale-return'] },
+      { key: 'shifts', label: 'Shifts', path: '/shifts', permissions: ['shift-list'] },
+      { key: 'customers', label: 'Customers', path: '/customers', permissions: ['customer-list'] },
     ],
   },
   {
-    type: 'group',
-    key: 'inventory',
-    label: 'Inventory',
+    key: 'inventory', label: 'Inventory', icon: <InboxOutlined />,
     children: [
-      { key: 'stock', label: 'Stock', icon: <DatabaseOutlined />, path: '/inventory/stock', permissions: ['inventory-list'] },
-      { key: 'stock-documents', label: 'Stock documents', icon: <FileDoneOutlined />, path: '/inventory/documents', permissions: ['inventory-list'] },
-      { key: 'stock-movements', label: 'Movements', icon: <HistoryOutlined />, path: '/inventory/movements', permissions: ['inventory-list'] },
-      { key: 'lots-serials', label: 'Lots & serials', icon: <BarcodeOutlined />, path: '/inventory/lots', permissions: ['inventory-list'] },
-      { key: 'stock-counts', label: 'Stock counts', icon: <OrderedListOutlined />, path: '/inventory/counts', permissions: ['inventory-list'] },
+      { key: 'stock', label: 'Stock', path: '/inventory/stock', permissions: ['inventory-list'] },
+      { key: 'stock-documents', label: 'Stock documents', path: '/inventory/documents', permissions: ['inventory-list'] },
+      { key: 'stock-movements', label: 'Movements', path: '/inventory/movements', permissions: ['inventory-list'] },
+      { key: 'lots-serials', label: 'Lots & serials', path: '/inventory/lots', permissions: ['inventory-list'] },
+      { key: 'stock-counts', label: 'Stock counts', path: '/inventory/counts', permissions: ['inventory-list'] },
     ],
   },
   {
-    type: 'group',
-    key: 'purchasing',
-    label: 'Purchasing',
+    key: 'purchasing', label: 'Purchasing', icon: <ShoppingCartOutlined />,
     children: [
-      { key: 'purchase-orders', label: 'Purchase orders', icon: <ShoppingCartOutlined />, path: '/purchasing/orders', permissions: ['purchase-order-list'] },
-      { key: 'suppliers', label: 'Suppliers', icon: <TruckOutlined />, path: '/suppliers', permissions: ['supplier-list'] },
+      { key: 'purchase-orders', label: 'Purchase orders', path: '/purchasing/orders', permissions: ['purchase-order-list'] },
+      { key: 'suppliers', label: 'Suppliers', path: '/suppliers', permissions: ['supplier-list'] },
     ],
   },
   {
-    type: 'group',
-    key: 'catalog',
-    label: 'Catalog',
+    key: 'catalog', label: 'Catalog', icon: <TagsOutlined />,
     children: [
-      { key: 'products', label: 'Products', icon: <TagsOutlined />, path: '/products', permissions: ['product-list'] },
-      { key: 'categories', label: 'Categories', icon: <AppstoreOutlined />, path: '/categories', permissions: ['category-list'] },
-      { key: 'modifier-groups', label: 'Modifiers', icon: <ControlOutlined />, path: '/modifier-groups', permissions: ['modifier-group-list'] },
+      { key: 'products', label: 'Products', path: '/products', permissions: ['product-list'] },
+      { key: 'categories', label: 'Categories', path: '/categories', permissions: ['category-list'] },
+      { key: 'modifier-groups', label: 'Modifiers', path: '/modifier-groups', permissions: ['modifier-group-list'] },
     ],
   },
   {
-    type: 'group',
-    key: 'back-office',
-    label: 'Back office',
+    key: 'reports', label: 'Reports', icon: <BarChartOutlined />,
     children: [
-      { key: 'sales-report', label: 'Sales report', icon: <BarChartOutlined />, path: '/reports/sales', permissions: ['report-view'] },
-      { key: 'approvals', label: 'Approvals', icon: <CheckSquareOutlined />, path: '/approvals' },
-      // [make:module menu] — generated modules' entries go above this line
+      { key: 'sales-report', label: 'Sales report', path: '/reports/sales', permissions: ['report-view'] },
     ],
   },
   {
-    type: 'group',
-    key: 'settings',
-    label: 'Settings',
+    key: 'setup', label: 'Setup', icon: <ToolOutlined />,
     children: [
-      { key: 'store-settings', label: 'Store', icon: <ShopOutlined />, path: '/settings/store', permissions: ['store-setting-edit'] },
-      { key: 'terminals', label: 'Terminals', icon: <DesktopOutlined />, path: '/terminals', permissions: ['terminal-list'] },
-      { key: 'locations', label: 'Locations', icon: <EnvironmentOutlined />, path: '/locations', permissions: ['location-list'] },
-      {
-        key: 'administration',
-        label: 'Administration',
-        icon: <SettingOutlined />,
-        children: [
-          { key: 'users', label: 'Users', icon: <TeamOutlined />, path: '/administration/users', permissions: ['user-list'] },
-          { key: 'roles', label: 'Roles', icon: <SafetyOutlined />, path: '/administration/roles', permissions: ['role-list'] },
-          { key: 'permissions', label: 'Permissions', icon: <KeyOutlined />, path: '/administration/permissions', permissions: ['permission-list'] },
-          { key: 'audit-trail', label: 'Audit Trail', icon: <AuditOutlined />, path: '/administration/audit-trail', permissions: ['audit-trail-list'] },
-          { key: 'approval-flows', label: 'Approval Flows', icon: <NodeIndexOutlined />, path: '/administration/approval-flows', permissions: ['approval-flow-edit'] },
-          { key: 'session-settings', label: 'Session Settings', icon: <ClockCircleOutlined />, path: '/administration/session-settings', permissions: ['session-setting-edit'] },
-        ],
-      },
+      { key: 'store-settings', label: 'Store', path: '/settings/store', permissions: ['store-setting-edit'] },
+      { key: 'terminals', label: 'Terminals', path: '/terminals', permissions: ['terminal-list'] },
+      { key: 'locations', label: 'Locations', path: '/locations', permissions: ['location-list'] },
     ],
   },
+  {
+    key: 'administration',
+    label: 'Administration',
+    icon: <SettingOutlined />,
+    children: [
+      { key: 'users', label: 'Users', icon: <TeamOutlined />, path: '/administration/users', permissions: ['user-list'] },
+      { key: 'roles', label: 'Roles', icon: <SafetyOutlined />, path: '/administration/roles', permissions: ['role-list'] },
+      { key: 'permissions', label: 'Permissions', icon: <KeyOutlined />, path: '/administration/permissions', permissions: ['permission-list'] },
+      { key: 'audit-trail', label: 'Audit Trail', icon: <AuditOutlined />, path: '/administration/audit-trail', permissions: ['audit-trail-list'] },
+      { key: 'approval-flows', label: 'Approval Flows', icon: <NodeIndexOutlined />, path: '/administration/approval-flows', permissions: ['approval-flow-edit'] },
+      { key: 'session-settings', label: 'Session Settings', icon: <ClockCircleOutlined />, path: '/administration/session-settings', permissions: ['session-setting-edit'] },
+    ],
+  },
+  // [make:module menu] — generated modules' entries go above this line (move them into their module's group)
+  // the user guide: every signed-in user (each article is filtered by the permissions of its feature)
+  { key: 'help', label: 'Help Center', icon: <QuestionCircleOutlined />, path: '/help' },
 ];
 
 // pages not in the menu: path → title
@@ -124,6 +113,7 @@ export const detailRoutes = [
   { pattern: /^\/purchasing\/orders\/\d+$/, parent: '/purchasing/orders', label: 'Purchase order' },
   { pattern: /^\/inventory\/counts\/\d+$/, parent: '/inventory/counts', label: 'Count sheet' },
   { pattern: /^\/modifier-groups\/\d+$/, parent: '/modifier-groups', label: 'View Modifier Group' },
+  { pattern: /^\/help\/[a-z0-9-]+$/, parent: '/help', label: 'Article' },
   // [make:module detail]
 ];
 
