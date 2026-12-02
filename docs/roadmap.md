@@ -5,16 +5,25 @@ move shipped items to "Done" as one line each.
 
 ## Now
 
-- Review the 2026-12-01 build with the user and confirm the open questions below.
+- Next build: per-branch BIR details on invoices (Next 1).
 
 ## Next
 
-1. Try the print agent on the client's real receipt printer + drawer (tested against a simulated printer only).
-2. Card-terminal integration (needs the client's bank / vendor and its SDK) behind a `PaymentProvider`;
+Ordered by what a PH store needs on day one; items 1–3 need nothing from the client.
+
+1. **Per-branch BIR details**: each location has its own BIR branch code and registered address (a branch
+   is registered separately with the RDO); the invoice prints the till's location, not the store-wide value.
+2. **More statutory discounts** on the existing `statutory_type`: solo parent (RA 11861: 10 % + VAT-exempt on
+   baby items, child under 6), national athletes & coaches (RA 10699: 20 % + VAT-exempt), senior/PWD 5 % on
+   basic necessities & prime commodities (DTI-DA joint order; weekly cap, not VAT-exempt). Rates, caps and
+   eligible item flags as settings; figures to re-check against the current issuances when built.
+3. Barcode labels and shelf-price printing; customer-facing display.
+4. Try the print agent on the client's real receipt printer + drawer (tested against a simulated printer only).
+5. Card-terminal integration (needs the client's bank / vendor and its SDK) behind a `PaymentProvider`;
    dynamic QR Ph per sale (needs a payment gateway account). Today: static merchant QR + reference no.
-3. BIR, once the accountant confirms: solo parent / national athlete statutory discounts (they change the
-   tax maths), exact e-journal / e-sales file formats, accreditation details.
-4. Barcode labels and shelf-price printing; customer-facing display.
+6. Quick-service F&B: dine-in / take-out, order number, kitchen ticket, optional service charge.
+7. At BIR registration time (accountant / consultant): exact e-journal and e-sales file formats, invoice
+   wording and the PTU / acknowledgement application. The POS already keeps what they ask for.
 
 ## Decisions
 
@@ -27,19 +36,26 @@ move shipped items to "Done" as one line each.
 - Multiple locations from the start (stores + warehouses). (user, 2026-11-19)
 - One GitHub repo for everything: `xavierder13/pos`, branch `master`; old project kept on `legacy-master`. (user, 2026-11-19)
 
+Settled 2026-12-02 from common PH practice (the user has no BIR background and asked Claude to decide):
+
+- **BIR-ready by design**: every till is treated as a registered machine (MIN, PTU, gap-free invoice numbers,
+  grand total, X/Z, e-journal); stores that issue invoices from a POS must register it, so an accountant is
+  needed only for the registration step (Next 7), not to keep building.
+- **VAT and non-VAT both supported**, one setting per store; default VAT-registered (12 %). Below the ₱3M
+  threshold a store is non-VAT (percentage tax): invoice shows NON-VAT REG TIN and no VAT lines.
+- **Retail first** (minimart, pharmacy, hardware, general merchandise), then quick-service F&B (Next 6);
+  full-service restaurants (tables, split bills) later.
+- **One business, many branches per installation**; multi-tenant SaaS only if it is later sold to many
+  businesses.
+- **Voids stay as D5** (only before the Z reading, manager PIN and reason; later a return): how PH POS
+  and BIR's "never lose a document" rule work.
+- **Defaults kept**: senior/PWD 20 % (fixed by law), cashier discount limit 20 %, loyalty ₱100 = 1 point,
+  1 point = ₱1.
+
 ## Open questions (for the user)
 
 - Product / brand name for the website (now the placeholder "Kahero POS")? Where should demo requests go
   (email, CRM, or an API endpoint in this backend)?
-
-- BIR: will the client get the POS accredited / a Permit to Use per machine (shapes invoice numbering,
-  X/Z readings, e-journal)? Who confirms the compliance details (accountant / consultant)?
-- Are the first clients VAT-registered or non-VAT (percentage tax)?
-- First business types to support (retail + F&B suggested)?
-- Single store or multi-store / multi-tenant SaaS?
-- Voids: allowed only while the sale's shift is open (D5). OK, or should every correction be a return?
-- Defaults chosen without an answer (all settings, Settings → Store): VAT-registered on, 12 %, senior/PWD 20 %,
-  cashier discount limit 20 %, loyalty ₱100 = 1 point, 1 point = ₱1.
 
 ## Done
 
