@@ -1,7 +1,9 @@
 # CLAUDE.md: backend
 
 Laravel 13 JSON API for the React SPA in `../frontend`. PHP 8.4 in Docker
-(`composer.json`: ^8.3). API only: no Blade views, no Vite.
+(`composer.json`: ^8.3). API only: no Blade views, no Vite. Nothing answers at `/` or `/api`
+(a 404 like any unknown path). A 4xx is `{ message }` only (no trace, even with APP_DEBUG);
+a browser gets the neutral HTML page of `App\Support\ErrorPage` instead (`bootstrap/app.php`).
 
 - **Auth**: Sanctum personal access tokens (bearer). Every route but login has `auth:sanctum` +
   `session.activity` (CheckSessionActivity: idle timeout / session duration from the
