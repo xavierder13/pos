@@ -1,9 +1,7 @@
 // src/components/auth/LoginForm.jsx
 //
-// The login page: the animated showcase on the left (wide screens) and the
-// sign-in panel on the right (brand on top, form centred, footer at the
-// bottom). Says why a previous session ended, warns about Caps Lock, maps
-// each API status to a clear message, and follows a sign-in made in another
+// The login page, inside AuthShell (POS showcase left, sign-in panel right).
+// Says why a previous session ended, warns about Caps Lock, maps each API status to a clear message, and follows a sign-in made in another
 // tab (one session per browser).
 
 import { useEffect, useState } from 'react';
@@ -75,7 +73,7 @@ const LoginForm = () => {
   };
 
   return (
-    <AuthShell eyebrow="Sign in" title="Welcome back" tagline={`Enter your credentials to continue to ${APP_NAME}.`}>
+    <AuthShell eyebrow="Staff sign-in" title="Ready to sell" tagline={`Sign in to ${APP_NAME} to open the register or the back office.`}>
       {(error || endReason) && (
         <Alert type={error ? 'error' : 'info'} showIcon title={error || endReason} className="login-panel__alert" />
       )}
