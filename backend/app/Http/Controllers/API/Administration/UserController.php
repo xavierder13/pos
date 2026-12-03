@@ -7,6 +7,7 @@ use App\Http\Requests\Administration\StoreUserRequest;
 use App\Http\Requests\Administration\UpdateUserRequest;
 use App\Http\Resources\Administration\UserResource;
 use App\Models\Role;
+use App\Models\SessionSetting;
 use App\Models\User;
 use App\Services\Administration\UserService;
 use App\Support\ListSort;
@@ -66,7 +67,10 @@ class UserController extends Controller
     // the create / edit form's choices (needs user-create or user-edit, not role-list)
     public function formOptions(): JsonResponse
     {
-        return response()->json(['roles' => Role::orderBy('name')->get(['id', 'name'])]);
+        return response()->json([
+            'roles' => Role::orderBy('name')->get(['id', 'name']),
+            'password_expiry_default_days' => SessionSetting::values()['password_expiry_days'],
+        ]);
     }
 
     public function show(User $user): UserResource

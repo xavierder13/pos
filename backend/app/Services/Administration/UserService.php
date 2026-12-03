@@ -64,6 +64,8 @@ class UserService
                 'password' => $data['password'],
                 'active' => $data['active'] ?? true,
                 'must_change_password' => $data['must_change_password'] ?? false,
+                'password_never_expires' => $data['password_never_expires'] ?? false,
+                'password_expiry_days' => $data['password_expiry_days'] ?? null,
             ]);
             $user->syncRoles($this->roles($data['roles']));
             Audit::listChanged($user, 'roles', [], $this->roleNames($user));
@@ -99,6 +101,12 @@ class UserService
             }
             if (array_key_exists('must_change_password', $data)) {
                 $user->must_change_password = (bool) $data['must_change_password'];
+            }
+            if (array_key_exists('password_never_expires', $data)) {
+                $user->password_never_expires = (bool) $data['password_never_expires'];
+            }
+            if (array_key_exists('password_expiry_days', $data)) {
+                $user->password_expiry_days = $data['password_expiry_days'];
             }
             $passwordChanged = $user->isDirty('password');
             $user->save();

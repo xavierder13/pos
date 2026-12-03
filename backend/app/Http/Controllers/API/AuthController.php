@@ -18,8 +18,10 @@ use Illuminate\Support\Facades\Hash;
  *
  * login / init answer the payload the SPA's authStore expects:
  *   { user, user_roles, user_permissions, session }  (+ access_token on login)
- * `session` = Session Settings (idle time, session duration) for the SPA's
- * idle timer; CheckSessionActivity enforces them.
+ * `session` = Session Settings (idle time, session duration, password expiry days)
+ * for the SPA's idle timer; CheckSessionActivity enforces them. `user` carries
+ * must_change_password (the Change Password screen only), password_expired,
+ * password_expires_at (null = never) and has_pos_pin.
  */
 class AuthController extends Controller
 {
@@ -37,7 +39,8 @@ class AuthController extends Controller
             return response()->json(['message' => 'Your account is inactive. Please contact the administrator.'], 403);
         }
 
-        $user->forceFill(['last_login_at' => now()])->saveQuietly();
+        // an expired password: this sign-in opens only the Change Password screen (RequirePasswordChange)
+        $user->forceFill(['last_login_at' => now()] + ($user->passwordExpired() ? ['must_change_password' => true] : []))->saveQuietly();
 
         // the token's expiry is only a ceiling: the session duration in force
         // (Session Settings) is checked from its creation by CheckSessionActivity
@@ -85,7 +88,13 @@ class AuthController extends Controller
     private function payload(User $user): array
     {
         return [
-            'user' => $user->only(['id', 'name', 'email']) + ['must_change_password' => (bool) $user->must_change_password, 'has_pos_pin' => $user->pos_pin !== null],
+            // must_change_password = the Change Password screen only (asked by an administrator, or expired at sign-in)
+            'user' => $user->only(['id', 'name', 'email']) + [
+                'must_change_password' => $user->requiresPasswordChange(),
+                'password_expired' => $user->passwordExpired(),
+                'password_expires_at' => $user->passwordExpiresAt()?->toIso8601String(),
+                'has_pos_pin' => $user->pos_pin !== null,
+            ],
             'user_roles' => $user->getRoleNames()->values(),
             'user_permissions' => $user->getAllPermissions()->pluck('name')->sort()->values(),
             'session' => SessionSetting::values(),

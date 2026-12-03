@@ -68,3 +68,12 @@ minute longer, never shorter; with no record, as after a cache restart, a token 
 closed); `last_used_at` off (nothing read it); cache in Redis (`noeviction`: nothing of it is silently dropped); more PHP workers (16 dev,
 32 static in production); MySQL lock waits 10 s (fail fast, retry) and a production buffer pool. Durability stays
 (`innodb_flush_log_at_trx_commit = 1`): a completed sale must survive a crash.
+
+## D13 · Password expiry is checked at sign-in, not mid-session (2026-12-03)
+
+A user's password never expires or expires within N days (their own, else the Session Settings default).
+An expired password is caught at **sign-in** (`AuthController::login` sets `must_change_password`), never on a
+running session: the register keeps the ticket in memory only, so a 403 mid-sale would reload the page and lose
+it. A session lasts at most the session duration (≤ 7 days), so the change still comes promptly. A forced or
+expired change must pick a different password, by the profile and by the reset link alike. The POS PIN is a
+separate credential and keeps working for manager overrides while the password is expired.

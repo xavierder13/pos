@@ -1,12 +1,12 @@
 // src/pages/administration/session_settings/SessionSettingsPage.jsx
 //
 // Administration → Session Settings: how long a sign-in may sit idle and how
-// long it may last at most. Stored in the database — saved values apply to
+// long it may last at most, and the default password lifetime. Stored in the database — saved values apply to
 // every signed-in user on their next request, with no code change.
 
 import { useEffect, useState } from 'react';
 import { Alert, App, Button, Card, Col, Form, InputNumber, Row, Skeleton, Space, Typography } from 'antd';
-import { ClockCircleOutlined, FieldTimeOutlined, SaveOutlined } from '@ant-design/icons';
+import { ClockCircleOutlined, FieldTimeOutlined, KeyOutlined, SaveOutlined } from '@ant-design/icons';
 import PageHeader from '../../../components/PageHeader';
 import AuditHistory from '../../../components/AuditHistory';
 import sessionSettingApi from '../../../services/administration/sessionSettingApi';
@@ -16,6 +16,7 @@ import { durationText, setSessionSettings } from '../../../utils/session';
 
 const PRESETS_IDLE = [15, 30, 60, 120];
 const PRESETS_LIFETIME = [240, 480, 720, 1440];
+const PRESETS_PASSWORD_DAYS = [30, 60, 90, 180];
 
 const SessionSettingsPage = () => {
   const { message } = App.useApp();
@@ -85,6 +86,18 @@ const SessionSettingsPage = () => {
                   <InputNumber min={limits.lifetime_min} max={limits.lifetime_max} suffix="min" style={{ width: '100%' }} />
                 </Form.Item>
                 {presets(PRESETS_LIFETIME, 'session_lifetime_minutes')}
+              </Card>
+            </Col>
+            <Col xs={24} lg={12}>
+              <Card title={<span><KeyOutlined style={{ color: 'var(--accent)', marginRight: 8 }} />Password expiry</span>}>
+                <Form.Item name="password_expiry_days" label="Default: passwords expire within"
+                  rules={[{ required: true, message: 'Enter the number of days.' }]}
+                  extra="For users without their own number. On a user, tick “Password never expires” or set other days. An expired password must be changed at sign-in.">
+                  <InputNumber min={limits.password_days_min} max={limits.password_days_max} precision={0} suffix="days" style={{ width: '100%' }} />
+                </Form.Item>
+                <Space wrap size={6} style={{ marginTop: 8 }}>
+                  {PRESETS_PASSWORD_DAYS.map((d) => <Button key={d} size="small" onClick={() => form.setFieldValue('password_expiry_days', d)}>{d} days</Button>)}
+                </Space>
               </Card>
             </Col>
             <Col span={24}>

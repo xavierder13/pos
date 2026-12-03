@@ -17,6 +17,7 @@ const useUserStore = create((set, get) => ({
   isLoading: false,
   error:     null,
   roles:     [],
+  passwordExpiryDefaultDays: null,   // Session Settings' default, for the user form
 
   // ── Actions ────────────────────────────────────────
   fetchItems: async (changes = {}) => {
@@ -35,7 +36,7 @@ const useUserStore = create((set, get) => ({
   fetchFormOptions: async () => {
     try {
       const { data } = await userApi.formOptions();
-      set({ roles: data.roles });
+      set({ roles: data.roles, passwordExpiryDefaultDays: data.password_expiry_default_days });
     } catch {
       // no user-create / user-edit: no options — the page hides the role filter
     }

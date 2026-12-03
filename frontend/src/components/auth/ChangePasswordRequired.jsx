@@ -1,7 +1,8 @@
 // src/components/auth/ChangePasswordRequired.jsx
 //
 // "Require password change at next sign-in" (set by an administrator on the
-// user): until a new password is saved, this is the only screen. The API
+// user) or an expired password (user.password_expired): until a new password
+// is saved, this is the only screen. The API
 // refuses everything else (403 password_change_required).
 
 import { useState } from 'react';
@@ -54,7 +55,9 @@ const ChangePasswordRequired = () => {
         <section className="login-panel__content">
           <div className="login-panel__eyebrow">Security</div>
           <h1 className="login-panel__welcome">Set a new password<span>.</span></h1>
-          <p className="login-panel__tagline">Hi {user?.name}, your administrator asked you to choose a new password before continuing.</p>
+          <p className="login-panel__tagline">Hi {user?.name}, {user?.password_expired
+            ? 'your password has expired. Choose a new one to continue.'
+            : 'your administrator asked you to choose a new password before continuing.'}</p>
           <Alert type="info" showIcon title="Use at least 8 characters you haven't used here before." className="login-panel__alert" />
           <Form form={form} layout="vertical" onFinish={save} requiredMark={false} disabled={saving} className="login-panel__form">
             <Form.Item name="current_password" label="Current password" rules={[{ required: true, message: 'Enter your current password.' }]}>

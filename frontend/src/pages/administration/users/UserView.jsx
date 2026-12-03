@@ -106,6 +106,14 @@ const UserView = () => {
             ['Status', <Tag key="s" color={user.active ? 'green' : 'default'}>{user.active ? 'Active' : 'Inactive'}</Tag>],
             ['Roles', user.roles.length ? user.roles.map((r) => <Tag key={r.id} color="cyan">{r.name}</Tag>) : null],
             ['Password', user.must_change_password ? <Tag key="p" color="orange">Must change at next sign-in</Tag> : 'Set by the user'],
+            ['Password expiry', user.password_never_expires ? 'Never expires' : (
+              <Space key="exp" wrap>
+                <span>{user.password_expiry_days ? `Every ${user.password_expiry_days} days` : 'Default (Session Settings)'},</span>
+                {user.password_expired
+                  ? <Tag color="red">Expired</Tag>
+                  : user.password_expires_at && <span style={{ color: 'var(--muted)' }}>expires {formatDateTime(user.password_expires_at)}</span>}
+              </Space>
+            )],
             ['POS PIN', user.has_pos_pin ? (
               <Space key="pin">
                 <Tag color="green">Set</Tag>

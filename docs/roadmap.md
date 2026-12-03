@@ -72,6 +72,8 @@ Settled 2026-12-02 from common PH practice (the user has no BIR background and a
 
 ## Done
 
+- 2026-12-03 Password expiry: per user "Password never expires" or expire within N days (blank = the default
+  in Session Settings, 90); an expired password allows only the Set a new password screen, a different one required.
 - 2026-12-02 Concurrency: load test (300 cashiers + 40 back office, k6) → fixed stock-row deadlocks (one lock
   order, rows created up front, transactions retried), fewer writes per request, Redis cache, more PHP workers,
   MySQL tuning; production notes in `backend/README.md`. 148 backend tests.

@@ -5,7 +5,8 @@
 - Built app = PWA (`vite-plugin-pwa`, `vite.config.js`): app shell precached, `/api` never cached.
 - `services/register/offlineStore.js` (Dexie DB `pos-register`): `cache` (last catalog, open shift per
   terminal) and `outbox` (sales completed without a connection: exact payload + ULID). `syncOutbox()` sends
-  oldest first; 200/201 removes, 422/403 marks `failed` (kept for a supervisor), no connection stops.
+  oldest first; 200/201 removes, 422/403 marks `failed` (kept for a supervisor), no connection, 401 or
+  403 `password_change_required` stops (retried after sign-in / a new password: not a refusal of the sale).
 - `pages/register/useOutbox.js` syncs on mount, on `online`, every 20 s while any wait; `OutboxDrawer`
   lists them; closing the shift is blocked while any wait (the server would refuse them after the Z).
 - An offline sale has no invoice number until synced (D9). Held tickets, returns and shifts need the network.

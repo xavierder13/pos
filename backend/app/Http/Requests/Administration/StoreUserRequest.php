@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Administration;
 
+use App\Models\SessionSetting;
 use App\Support\Rbac;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -26,6 +27,9 @@ class StoreUserRequest extends FormRequest
             'active' => [$this->isMethod('post') ? 'sometimes' : 'required', 'boolean'],
             // "Require password change at next sign-in"
             'must_change_password' => ['sometimes', 'boolean'],
+            // password expiry: never, or within N days (blank = the default in Session Settings)
+            'password_never_expires' => ['sometimes', 'boolean'],
+            'password_expiry_days' => ['nullable', 'integer', 'min:'.SessionSetting::PASSWORD_DAYS_MIN, 'max:'.SessionSetting::PASSWORD_DAYS_MAX],
             'roles' => ['present', 'array'],
             'roles.*' => ['integer', 'distinct', Rule::exists('roles', 'id')->where('guard_name', Rbac::GUARD)],
         ];

@@ -7,8 +7,10 @@ use App\Http\Middleware\CheckSessionActivity;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\Rules\Password as PasswordRule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Forgot / reset password for the SPA. The email links to the SPA's
@@ -41,6 +43,10 @@ class PasswordResetController extends Controller
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function (User $user, string $password) {
+                // a forced or expired change needs a different password, by this route too
+                if (($user->requiresPasswordChange() || $user->passwordExpired()) && Hash::check($password, $user->password)) {
+                    throw ValidationException::withMessages(['password' => 'Choose a password different from your current one.']);
+                }
                 $user->forceFill(['password' => $password, 'must_change_password' => false])->save();
                 // signed out everywhere
                 $user->tokens()->each(function ($token) {

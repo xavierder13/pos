@@ -810,8 +810,10 @@ const ARTICLES = [
     steps: [
       '**Administration → Roles**: a role per job (Cashier, Supervisor, Stock clerk) with its permissions.',
       '**Users → Add User**: name, email, password, role(s).',
+      'Password expiry on the same form: tick **Password never expires**, or type the days in **Password expires within** (blank = the default from Session Settings).',
     ],
-    tips: ['The **Administrator** role can do everything. Keep sale-void and sale-discount-override for supervisors.'],
+    expected: ['When a password expires, the user can still sign in but sees only **Set a new password** until they choose a different one (someone already signed in, e.g. a cashier mid-shift, is not interrupted). The user page shows **Expired** or the expiry date.'],
+    tips: ['The **Administrator** role can do everything. Keep sale-void and sale-discount-override for supervisors.', 'Use **Password never expires** for shared or service accounts only.'],
     related: ['pos-pin', 'audit-trail'],
   },
   {
@@ -848,9 +850,12 @@ const ARTICLES = [
   {
     id: 'session-settings', category: 'admin', title: 'Session settings',
     path: '/administration/session-settings', permissions: ['session-setting-edit'],
-    summary: 'How long a signed-in user may stay idle before being signed out.',
-    keywords: ['session', 'timeout', 'idle', 'sign out'],
-    steps: ['**Administration → Session Settings**.'],
+    summary: 'How long a signed-in user may stay idle before being signed out, and how long passwords last.',
+    keywords: ['session', 'timeout', 'idle', 'sign out', 'password', 'expiry', 'expire'],
+    steps: [
+      '**Administration → Session Settings**.',
+      '**Password expiry → Default: passwords expire within**: days (1–365) for every user without their own number, then **Save settings**.',
+    ],
     related: ['navigation'],
   },
 
@@ -861,6 +866,7 @@ const ARTICLES = [
     keywords: ['error', 'problem', 'cannot', 'refused', 'server', 'connection', 'sign in', 'permission', 'slow'],
     steps: [
       '**"The server can\'t be reached — check your connection."** The server is down or the network is out. The register can keep selling offline; tell the administrator.',
+      '**"Your password has expired."** Your password reached its expiry (Session Settings, or your own number of days). Enter your current password and a new, different one on the **Set a new password** screen.',
       '**"We couldn\'t sign you in right now."** The server had a problem signing you in (not a wrong password). Try again shortly; if it stays, tell the administrator.',
       '**"No permission" page.** Your role does not include that page. Ask an administrator.',
       '**"Above 20 % needs a supervisor"** / a wrong PIN. A supervisor must type their POS PIN.',

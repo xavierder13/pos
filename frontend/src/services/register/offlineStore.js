@@ -5,7 +5,8 @@
 // - outbox: sales completed while the API couldn't be reached. Each keeps the ticket exactly as it would
 //   have been sent, with the ULID made at the till, so sending it again can never make two sales
 //   (POST /sales is idempotent). syncOutbox() sends them oldest first: 200/201 removes it; a refusal
-//   (422/403) marks it failed for a supervisor to look at; no connection stops and tries again later.
+//   (422/403) marks it failed for a supervisor to look at; no connection, signed out (401) or a password
+//   change pending (403 password_change_required) stops and tries again later.
 
 import Dexie from 'dexie';
 import saleApi from '../sales/saleApi';
@@ -42,6 +43,8 @@ export const syncOutbox = () => {
           if (!error.response) return { synced, stillOffline: true };
           const status = error.response.status;
           if (status === 401) return { synced, stillOffline: true };   // signed out: retry after sign-in
+          // password expired / change required: not a refusal of the sale, retry once a new password is set
+          if (status === 403 && error.response.data?.code === 'password_change_required') return { synced, stillOffline: true };
           await db.outbox.update(item.id, { status: 'failed', attempts: item.attempts + 1, error: error.response.data?.message ?? `Refused (${status})` });
         }
       }
