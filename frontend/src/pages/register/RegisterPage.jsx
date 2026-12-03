@@ -390,11 +390,15 @@ const RegisterPage = () => {
             const inSale = sale.lines.reduce((s, l) => (l.id === p.id || family.includes(l.id) ? s + l.qty : s), 0);
             return (
               <button key={p.id} type="button" className="reg-tile" style={{ '--tile': toneOf(p.category_id) }}
-                onClick={() => addProduct(p)} aria-label={`Add ${p.name}`}>
+                onClick={() => addProduct(p)} aria-label={`Add ${p.name}`} title={`${p.name} · ${p.sku} · ${formatMoney(p.price)}`}>
                 {inSale > 0 && <span className="reg-tile__qty">{formatQty(inSale)}</span>}
                 <span className="reg-tile__name">{p.name}</span>
                 <span className="reg-tile__foot">
-                  <span className="reg-tile__sku">{variantsOf.has(p.id) || p.variants_count ? `${variantsOf.get(p.id)?.length ?? p.variants_count} options` : p.sku}{p.unit !== 'pc' ? ` · /${p.unit}` : ''}</span>
+                  {/* name + price first (as on Square / Shopify / Toast tiles); only what a tap will do: options or the selling unit. The SKU is in search and the hover text */}
+                  <span className="reg-tile__meta">{[
+                    (variantsOf.has(p.id) || p.variants_count) && `${variantsOf.get(p.id)?.length ?? p.variants_count} options`,
+                    p.unit !== 'pc' && `/${p.unit}`,
+                  ].filter(Boolean).join(' · ')}</span>
                   <span className="reg-tile__price money">{formatMoney(p.price)}</span>
                 </span>
               </button>

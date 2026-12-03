@@ -202,23 +202,38 @@
 }
 .reg-tile:active { transform: scale(0.97); }
 .reg-tile__name {
+  flex: 0 1 auto;
+  min-height: 0;
   padding-right: 22px;   /* room for the in-sale quantity badge */
+  overflow-wrap: anywhere;   /* one very long word still breaks inside the two lines */
   font-weight: 600;
   font-size: 15px;
   line-height: 1.25;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;   /* fits the 112px tile above the price row */
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* the price row never wraps or shrinks away: the options / unit note is cut with "…" instead (full text on hover) */
 .reg-tile__foot {
+  flex: none;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 6px;
+  min-width: 0;
 }
-.reg-tile__sku { color: var(--faint); font-size: 11px; }
-.reg-tile__price { font-weight: 700; font-size: 16px; }
+.reg-tile__meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--muted);   /* what one tap adds (/pack, 3 options): worth reading */
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.reg-tile__price { flex: none; font-weight: 700; font-size: 16px; white-space: nowrap; }
 .reg-tile__qty {
   position: absolute;
   top: 8px;
