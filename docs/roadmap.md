@@ -33,6 +33,10 @@ Ordered by what a PH store needs on day one; items 1–3 need nothing from the c
    - How: an API client on each side with a service account and its own permission, idempotent pushes (the
      sale's ULID / the Z number as the key) so a retry never books twice, a sync log page with retry.
    Questions below must be answered before building.
+9. **Role form as a page** (user, 2026-12-12): Add / Edit Role is a dialog of checkboxes by module. Replace it with
+   two tables, Available → Assigned (Permission, Module; search, sorting, Assign all / Remove all), as in sap-b1-web and
+   HRIS. Built in ChequeTrack and laravel-react-starter: copy `PermissionTransfer.jsx`, `permissionTransfer.css` and
+   `RoleFormPage.jsx`, remove `RoleFormModal.jsx`, add the two routes. API unchanged. Small; needs nothing from the client.
 
 ## Decisions
 
