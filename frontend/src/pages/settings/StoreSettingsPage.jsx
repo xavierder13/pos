@@ -66,10 +66,10 @@ const StoreSettingsPage = () => {
             <Card title="Business on the invoice" size="small">
               <Form.Item name="business_name" label="Registered name" rules={[{ required: true, message: 'Enter the registered name.' }]}><Input maxLength={255} /></Form.Item>
               <Form.Item name="trade_name" label="Business style / trade name"><Input maxLength={255} /></Form.Item>
-              <Form.Item name="address" label="Address"><Input.TextArea rows={2} maxLength={500} /></Form.Item>
+              <Form.Item name="address" label="Address" tooltip="The head office's registered address; a location with its own address (Setup → Locations) prints that one"><Input.TextArea rows={2} maxLength={500} /></Form.Item>
               <Row gutter={12}>
                 <Col span={16}><Form.Item name="tin" label="TIN"><Input maxLength={30} placeholder="000-000-000" /></Form.Item></Col>
-                <Col span={8}><Form.Item name="branch_code" label="Branch code" rules={[{ required: true, message: 'Required.' }]}><Input maxLength={10} /></Form.Item></Col>
+                <Col span={8}><Form.Item name="branch_code" label="Branch code" tooltip="Head office / default: 00000. Each store sets its own in Setup → Locations." rules={[{ required: true, message: 'Required.' }]}><Input maxLength={10} /></Form.Item></Col>
               </Row>
               <Form.Item name="receipt_header" label="Receipt header line"><Input maxLength={500} /></Form.Item>
               <Form.Item name="receipt_footer" label="Receipt footer"><Input.TextArea rows={2} maxLength={500} placeholder="e.g. Salamat po! Balik po kayo." /></Form.Item>

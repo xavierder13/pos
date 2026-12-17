@@ -30,12 +30,13 @@ export const receiptText = (sale, settings, cols = 48, reprint = false) => {
   const isReturn = sale.type === 'return';
   const sign = isReturn ? '-' : '';
   const t = sale.terminal ?? {};
+  const h = { ...settings, ...(sale.issuer ?? {}) };   // the branch's BIR header as issued
   const L = [];
   if (settings?.receipt_header) L.push(...wrap(settings.receipt_header, w).map((s) => center(s, w)));
-  L.push(boldLines(center(settings?.trade_name || settings?.business_name, w)));
-  if (settings?.trade_name) L.push(center(settings.business_name, w));
-  if (settings?.address) L.push(...wrap(settings.address, w).map((s) => center(s, w)));
-  L.push(center(`${sale.vat_registered ? 'VAT REG TIN' : 'NON-VAT REG TIN'} ${settings?.tin || '-'}${settings?.branch_code ? `-${settings.branch_code}` : ''}`, w));
+  L.push(boldLines(center(h.trade_name || h.business_name, w)));
+  if (h.trade_name) L.push(center(h.business_name, w));
+  if (h.address) L.push(...wrap(h.address, w).map((s) => center(s, w)));
+  L.push(center(`${sale.vat_registered ? 'VAT REG TIN' : 'NON-VAT REG TIN'} ${h.tin || '-'}${h.branch_code ? `-${h.branch_code}` : ''}`, w));
   if (t.machine_id || t.serial_no) L.push(center(`MIN ${t.machine_id || '-'} S/N ${t.serial_no || '-'}`, w));
   if (t.ptu_number) L.push(center(`PTU ${t.ptu_number}`, w));
   L.push(hr, boldLines(center(isReturn ? 'RETURN / REFUND SLIP' : 'SALES INVOICE', w)));
@@ -79,8 +80,10 @@ export const readingText = (r, settings, cols = 48, cashier = null) => {
   const w = cols;
   const hr = '-'.repeat(w);
   const when = (iso) => (iso ? dayjs(iso).format('YYYY-MM-DD hh:mm A') : '-');
-  const L = [boldLines(center(settings?.trade_name || settings?.business_name, w))];
-  if (settings?.tin) L.push(center(`TIN ${settings.tin}${settings.branch_code ? `-${settings.branch_code}` : ''}`, w));
+  const h = { ...settings, ...(r.issuer ?? {}) };
+  const L = [boldLines(center(h.trade_name || h.business_name, w))];
+  if (h.address) L.push(...wrap(h.address, w).map((s) => center(s, w)));
+  if (h.tin) L.push(center(`TIN ${h.tin}${h.branch_code ? `-${h.branch_code}` : ''}`, w));
   L.push(hr, boldLines(center(r.kind === 'Z' ? `Z READING #${r.z_number}` : 'X READING', w)),
     row('Terminal', r.terminal?.code, w), row('Shift', `#${r.shift_id}${cashier ? ` ${cashier}` : ''}`, w), row('Opened', when(r.opened_at), w),
     row(r.kind === 'Z' ? 'Closed' : 'Printed', when(r.kind === 'Z' ? r.closed_at : r.generated_at), w),

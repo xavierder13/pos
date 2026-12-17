@@ -37,6 +37,24 @@ class StoreSetting extends Model
         return self::query()->orderBy('id')->first() ?? self::create([]);
     }
 
+    /**
+     * The BIR header an invoice or reading of this location is issued under: the business's name and TIN, with the
+     * branch's own code and address (each branch is registered with its RDO); the store-wide values where the location
+     * has none.
+     *
+     * @return array{business_name: ?string, trade_name: ?string, address: ?string, tin: ?string, branch_code: ?string}
+     */
+    public function issuerFor(?Location $location): array
+    {
+        return [
+            'business_name' => $this->business_name,
+            'trade_name' => $this->trade_name,
+            'address' => $location?->address ?: $this->address,
+            'tin' => $this->tin,
+            'branch_code' => $location?->bir_branch_code ?: $this->branch_code,
+        ];
+    }
+
     protected function auditLogName(): string
     {
         return 'Settings';

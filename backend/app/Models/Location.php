@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 // A place that holds stock: a store (has registers) or a warehouse. type: store | warehouse
-#[Fillable(['code', 'erp_store_code', 'name', 'type', 'address', 'active'])]
+#[Fillable(['code', 'erp_store_code', 'bir_branch_code', 'name', 'type', 'address', 'active'])]
 class Location extends Model
 {
     use AuditsActivity, HasAttachments;

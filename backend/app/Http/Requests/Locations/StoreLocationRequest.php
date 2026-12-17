@@ -35,6 +35,7 @@ class StoreLocationRequest extends FormRequest
             'erp_store_code' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9._-]+$/', Rule::unique('locations', 'erp_store_code')->ignore($this->route('location'))],
             'name' => ['required', 'string', 'max:255', Rule::unique('locations', 'name')->ignore($this->route('location'))],
             'type' => ['required', Rule::in(Location::TYPES)],
+            'bir_branch_code' => ['nullable', 'string', 'regex:/^\d{3,5}$/'],   // the TIN's branch part (BIR: 00000 head office)
             'address' => ['nullable', 'string', 'max:500'],
             'active' => ['sometimes', 'boolean'],
         ];

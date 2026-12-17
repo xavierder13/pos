@@ -5,15 +5,15 @@ move shipped items to "Done" as one line each.
 
 ## Now
 
-- Next build: **1 Per-branch BIR details**, then **G2** selling units, then the rest as listed under "Next".
-  G1 is done (2026-12-18). The ERP connection is built (Done 2026-12-17); still open on it: lot / serial stock from the ERP, selling units
+- Next build: **G2** selling units and several barcodes per product, then **2** more statutory discounts, then the
+  rest as listed under "Next". G1 and item 1 are done (2026-12-18). The ERP connection is built (Done 2026-12-17); still open on it: lot / serial stock from the ERP, selling units
   with G2, and charge sales with G4.
 
 ## Next
 
 Ordered by what a PH store needs on day one; items 1–3 need nothing from the client.
 
-1. **Per-branch BIR details**: each location has its own BIR branch code and registered address (a branch
+1. ✅ (2026-12-18, see Done) **Per-branch BIR details**: each location has its own BIR branch code and registered address (a branch
    is registered separately with the RDO); the invoice prints the till's location, not the store-wide value.
 2. **More statutory discounts** on the existing `statutory_type`: solo parent (RA 11861: 10 % + VAT-exempt on
    baby items, child under 6), national athletes & coaches (RA 10699: 20 % + VAT-exempt), senior/PWD 5 % on
@@ -104,6 +104,10 @@ Settled 2026-12-02 from common PH practice (the user has no BIR background and a
   (email, CRM, or an API endpoint in this backend)?
 
 ## Done
+
+- 2026-12-18 **Per-branch BIR details**: a location's BIR branch code and address print on its tills' invoices, return
+  slips and X / Z readings (the store-wide values where empty); each sale keeps the header it was issued under
+  (`sales.issuer`), a Z keeps it in its summary, so reprints never change.
 
 - 2026-12-18 **G1 Cash count by denomination and blind close**: the close counts the drawer by bill and coin (₱1000 …
   1¢, or the total), kept on the shift and printed on the Z; **Blind close** (Setup → Store) hides the expected cash and

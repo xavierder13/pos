@@ -4,7 +4,8 @@ import axios from '../../api/axiosInstance';
 // Shift = { id, status: open|closed, terminal: {id,code,name,location}, user: {id,name}, closer, opening_float,
 //           opened_at, closed_at, expected_cash, counted_cash, cash_count: [{ value (centavos), pieces }] | null, cash_difference, z_number, notes,
 //           cash_movements?: [{ id, type: pay_in|pay_out, amount, reason, user, created_at }], report?: Report }
-// Report (X live / Z frozen) = { kind: X|Z, shift_id, terminal, opened_at, closed_at, generated_at, sales_count, gross_sales,
+// Report (X live / Z frozen) = { kind: X|Z, shift_id, terminal, issuer: { business_name, trade_name, address, tin, branch_code }
+//           (the branch's BIR header; older Zs: none, print the settings), opened_at, closed_at, generated_at, sales_count, gross_sales,
 //           discounts, statutory_discounts, vat_exemptions, returns_count, returns_total, voids_count, voids_total,
 //           net_sales, vatable_sales, vat_amount, exempt_sales, zero_rated_sales, payments: { method: {amount,count} },
 //           refunds: { method: {amount,count} }, first_invoice, last_invoice, grand_total_beginning, grand_total_ending,

@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 // status / voided_* (amounts stay, the number is never reused). Money: integer centavos, positive
 // for returns too (reports subtract them).
 #[Fillable(['id', 'number', 'type', 'original_sale_id', 'terminal_id', 'location_id', 'shift_id', 'user_id', 'approved_by', 'customer_id',
-    'status', 'vat_registered', 'discount_pct', 'statutory_type', 'statutory_id_no', 'statutory_name',
+    'status', 'vat_registered', 'issuer', 'discount_pct', 'statutory_type', 'statutory_id_no', 'statutory_name',
     'subtotal', 'discount_amount', 'statutory_discount', 'vat_exemption', 'vatable_sales', 'vat_amount',
     'exempt_sales', 'zero_rated_sales', 'total', 'paid_amount', 'change_amount', 'points_earned', 'points_redeemed',
     'reason', 'note', 'stock_document_id', 'completed_at', 'voided_at', 'voided_by', 'void_reason'])]
@@ -30,6 +30,7 @@ class Sale extends Model
     {
         return [
             'vat_registered' => 'boolean',
+            'issuer' => 'array',
             'discount_pct' => 'decimal:2',
             'subtotal' => 'integer',
             'discount_amount' => 'integer',

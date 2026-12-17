@@ -20,14 +20,15 @@ const Receipt = ({ sale, settings, reprint = false }) => {
   const vat = sale.vat_registered;
   const sign = isReturn ? '−' : '';
   const t = sale.terminal ?? {};
+  const h = { ...settings, ...(sale.issuer ?? {}) };   // the BIR header the sale was issued under (its branch); older sales: today's settings
 
   return (
     <div className="slip">
       {settings?.receipt_header && <div className="c">{settings.receipt_header}</div>}
-      <h1>{settings?.trade_name || settings?.business_name}</h1>
-      {settings?.trade_name && <div className="c">{settings.business_name}</div>}
-      {settings?.address && <div className="c">{settings.address}</div>}
-      <div className="c">{vat ? 'VAT REG TIN' : 'NON-VAT REG TIN'} {settings?.tin || '—'}{settings?.branch_code ? `-${settings.branch_code}` : ''}</div>
+      <h1>{h.trade_name || h.business_name}</h1>
+      {h.trade_name && <div className="c">{h.business_name}</div>}
+      {h.address && <div className="c">{h.address}</div>}
+      <div className="c">{vat ? 'VAT REG TIN' : 'NON-VAT REG TIN'} {h.tin || '—'}{h.branch_code ? `-${h.branch_code}` : ''}</div>
       {(t.machine_id || t.serial_no) && <div className="c muted">MIN {t.machine_id || '—'} · S/N {t.serial_no || '—'}</div>}
       {t.ptu_number && <div className="c muted">PTU {t.ptu_number}</div>}
       <hr />

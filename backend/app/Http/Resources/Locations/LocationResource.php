@@ -18,6 +18,7 @@ class LocationResource extends JsonResource
             'id' => $this->id,
             'code' => $this->code,
             'erp_store_code' => $this->erp_store_code,
+            'bir_branch_code' => $this->bir_branch_code,
             'name' => $this->name,
             'type' => $this->type,
             'address' => $this->address,

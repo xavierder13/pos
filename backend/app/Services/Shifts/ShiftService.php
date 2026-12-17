@@ -4,9 +4,11 @@ namespace App\Services\Shifts;
 
 use App\Exceptions\BusinessRuleException;
 use App\Models\CashMovement;
+use App\Models\Location;
 use App\Models\Sale;
 use App\Models\SalePayment;
 use App\Models\Shift;
+use App\Models\StoreSetting;
 use App\Models\Terminal;
 use App\Models\User;
 use App\Services\Erp\ErpSyncService;
@@ -191,6 +193,7 @@ class ShiftService
         return [
             'shift_id' => $shift->id,
             'terminal' => ['id' => $terminal->id, 'code' => $terminal->code, 'name' => $terminal->name],
+            'issuer' => StoreSetting::current()->issuerFor(Location::find($terminal->location_id)),   // frozen on the Z with the rest
             'opened_at' => $shift->opened_at?->toIso8601String(),
             'closed_at' => $shift->closed_at?->toIso8601String(),
             'generated_at' => now()->toIso8601String(),

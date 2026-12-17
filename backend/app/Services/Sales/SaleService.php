@@ -5,6 +5,7 @@ namespace App\Services\Sales;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Customer;
 use App\Models\HeldSale;
+use App\Models\Location;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleLine;
@@ -147,6 +148,7 @@ class SaleService
                 'user_id' => $user->id, 'approved_by' => $approver && $approver->id !== $user->id ? $approver->id : null,
                 'customer_id' => $customer?->id, 'status' => 'completed',
                 'vat_registered' => $settings->vat_registered, 'discount_pct' => $pct,
+                'issuer' => $settings->issuerFor(Location::find($terminal->location_id)),
                 'statutory_type' => $statutory['type'] ?? null, 'statutory_id_no' => $statutory['id_no'] ?? null,
                 'statutory_name' => $statutory['name'] ?? null,
                 'paid_amount' => $paid, 'change_amount' => $change,
@@ -348,6 +350,8 @@ class SaleService
                 'user_id' => $user->id, 'approved_by' => $approver->id !== $user->id ? $approver->id : null,
                 'customer_id' => $original->customer_id, 'status' => 'completed',
                 'vat_registered' => $original->vat_registered, 'discount_pct' => $original->discount_pct,
+                // the return slip is issued by the branch where it's made, under today's registration
+                'issuer' => StoreSetting::current()->issuerFor(Location::find($terminal->location_id)),
                 'statutory_type' => $original->statutory_type, 'statutory_id_no' => $original->statutory_id_no,
                 'statutory_name' => $original->statutory_name,
                 'paid_amount' => $totals['total'], 'points_redeemed' => $pointsBack,

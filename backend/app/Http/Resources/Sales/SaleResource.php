@@ -31,6 +31,7 @@ class SaleResource extends JsonResource
             'approver' => $this->whenLoaded('approver', fn () => $ref($this->approver, ['id', 'name'])),
             'customer' => $this->whenLoaded('customer', fn () => $ref($this->customer, ['id', 'code', 'name', 'tin', 'address', 'points'])),
             'vat_registered' => $this->vat_registered,
+            'issuer' => $this->issuer,
             'discount_pct' => (float) $this->discount_pct,
             'statutory_type' => $this->statutory_type,
             'statutory_id_no' => $this->statutory_id_no,

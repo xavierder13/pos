@@ -803,9 +803,14 @@ const ARTICLES = [
     id: 'locations', category: 'setup', title: 'Locations (stores and warehouses)',
     path: '/locations', permissions: ['location-list'],
     summary: 'Places that hold stock: stores (with tills) and warehouses.',
-    keywords: ['location', 'store', 'warehouse', 'branch'],
-    steps: ['**Setup → Locations → Add Location**: code, name, type, address.'],
-    related: ['terminals', 'stock'],
+    keywords: ['location', 'store', 'warehouse', 'branch', 'bir', 'branch code', 'rdo', 'registered address', 'erp store code'],
+    steps: [
+      '**Setup → Locations → Add Location**: code, name, type, address.',
+      'For a store registered as its own BIR branch: **BIR branch code** (the TIN\'s branch part, e.g. 00001) and its registered **Address**.',
+    ],
+    expected: ['Invoices, return slips and X / Z readings of that store\'s tills print its branch code and address; empty fields print the store-wide ones (Setup → Store).'],
+    tips: ['A printed invoice keeps the branch details it was issued under: reprints don\'t change if the location is edited later.'],
+    related: ['terminals', 'stock', 'store-settings', 'erp-connection'],
   },
 
   // ── Administration ──

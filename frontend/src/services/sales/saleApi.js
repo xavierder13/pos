@@ -3,7 +3,8 @@ import axios from '../../api/axiosInstance';
 // Sales & returns — backend SaleController (`/sales`). Money: integer centavos; quantities decimals.
 // Sale = { id (ULID), number, type: sale|return, status: completed|voided, original: {id,number,completed_at}|null,
 //          terminal: {id,code,name,machine_id,serial_no,ptu_number}, location: {id,code,name,address}, shift_id,
-//          user: {id,name}, customer: {id,code,name,tin,address,points}|null, vat_registered, discount_pct,
+//          user: {id,name}, customer: {id,code,name,tin,address,points}|null, vat_registered, issuer: { business_name, trade_name, address, tin, branch_code } | null (the BIR header
+//          it was issued under: its till location's branch; null on older sales = print the store settings), discount_pct,
 //          statutory_type: senior|pwd|null, statutory_id_no, statutory_name,
 //          subtotal, discount_amount, statutory_discount, vat_exemption, vatable_sales, vat_amount, exempt_sales,
 //          zero_rated_sales, total, paid_amount, change_amount, points_earned, points_redeemed, reason, note,
