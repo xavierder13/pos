@@ -75,6 +75,7 @@ const LocationView = () => {
         <Col xs={24} xl={12}>
           <ViewSection title="Details" items={[
             ['Code', record.code],
+            ['ERP store code', record.erp_store_code || '—'],
             ['Name', record.name],
             ['Type', record.type === 'store' ? 'Store (sells)' : 'Warehouse (stock only)'],
             ['Address', record.address],

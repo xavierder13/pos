@@ -14,6 +14,7 @@ services:
       args:
         UID: ${DOCKER_UID:-1000}
         GID: ${DOCKER_GID:-1000}
+    image: ${APP_SLUG:-pos}-api-app
     container_name: ${APP_SLUG:-pos}_api_app
     # restart: unless-stopped
     working_dir: /var/www/html
@@ -33,6 +34,26 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  # runs the schedule (erp:sync every 5 min, erp:pull every 15). Optional in development: `docker compose --profile scheduler up -d scheduler`
+  scheduler:
+    image: ${APP_SLUG:-pos}-api-app
+    container_name: ${APP_SLUG:-pos}_api_scheduler
+    working_dir: /var/www/html
+    command: ["php", "artisan", "schedule:work"]
+    profiles: ["scheduler"]
+    volumes:
+      - .:/var/www/html:z
+      - vendor:/var/www/html/vendor
+      - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
+    environment:
+      CACHE_STORE: redis
+      REDIS_HOST: redis
+    networks:
+      - api_network
+    depends_on:
+      app:
+        condition: service_started
 
   nginx:
     image: nginx:alpine

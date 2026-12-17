@@ -11,6 +11,7 @@ use App\Http\Controllers\API\AttachmentController;
 use App\Http\Controllers\API\AuthController;
 use App\Http\Controllers\API\Categories\CategoryController;
 use App\Http\Controllers\API\Customers\CustomerController;
+use App\Http\Controllers\API\Erp\ErpController;
 use App\Http\Controllers\API\Inventory\InventoryController;
 use App\Http\Controllers\API\Inventory\StockCountController;
 use App\Http\Controllers\API\Locations\LocationController;
@@ -224,6 +225,18 @@ Route::middleware(['auth:sanctum', 'session.activity', 'password.change'])->grou
     // ── Store settings (read: everyone signed in; the register and receipts need them) ──
     Route::get('/store-settings', [StoreSettingController::class, 'show'])->name('store-settings.show');
     Route::put('/store-settings', [StoreSettingController::class, 'update'])->middleware('permission:store-setting-edit')->name('store-settings.update');
+
+    // ── ERP connection and sync (Administration → ERP Connection) ──
+    Route::prefix('erp')->name('erp.')->controller(ErpController::class)->group(function () {
+        Route::get('/connection', 'show')->middleware('permission:erp-connection-edit|erp-sync-list')->name('connection.show');
+        Route::put('/connection', 'update')->middleware('permission:erp-connection-edit')->name('connection.update');
+        Route::post('/connection/test', 'test')->middleware(['permission:erp-connection-edit', 'throttle:10,1'])->name('connection.test');
+        Route::get('/uploads', 'uploads')->middleware('permission:erp-sync-list')->name('uploads.index');
+        Route::post('/uploads/send', 'send')->middleware(['permission:erp-sync-run', 'throttle:10,1'])->name('uploads.send');
+        Route::post('/uploads/{upload}/retry', 'retry')->middleware(['permission:erp-sync-run', 'throttle:20,1'])->name('uploads.retry');
+        Route::get('/pulls', 'pulls')->middleware('permission:erp-sync-list')->name('pulls.index');
+        Route::post('/pulls', 'pull')->middleware(['permission:erp-sync-run', 'throttle:5,1'])->name('pulls.store');
+    });
 
     // ── Shifts (cash drawer sessions) ───────────────────────────
     Route::prefix('shifts')->name('shifts.')->controller(ShiftController::class)->group(function () {

@@ -27,6 +27,7 @@ services:
         UID: ${DOCKER_UID:-1000}
         GID: ${DOCKER_GID:-1000}
         COMPOSER_FLAGS: --no-dev
+    image: ${APP_SLUG:-pos}-api-prod-app
     container_name: ${APP_SLUG:-pos}_api_prod_app
     working_dir: /var/www/html
     volumes:
@@ -45,6 +46,27 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  # runs the schedule (erp:sync every 5 min, erp:pull every 15): the same image as app, no web traffic
+  scheduler:
+    <<: *service
+    image: ${APP_SLUG:-pos}-api-prod-app
+    container_name: ${APP_SLUG:-pos}_api_prod_scheduler
+    working_dir: /var/www/html
+    command: ["php", "artisan", "schedule:work"]
+    volumes:
+      - ./.env:/var/www/html/.env:ro
+      - ./storage:/var/www/html/storage
+      - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini:ro
+      - ./docker/php/production.ini:/usr/local/etc/php/conf.d/zz-production.ini:ro
+    environment:
+      CACHE_STORE: ${CACHE_STORE:-redis}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+    networks:
+      - api_network
+    depends_on:
+      app:
+        condition: service_started
 
   redis:
     <<: *service

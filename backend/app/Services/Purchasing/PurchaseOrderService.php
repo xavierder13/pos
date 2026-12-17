@@ -3,6 +3,7 @@
 namespace App\Services\Purchasing;
 
 use App\Exceptions\BusinessRuleException;
+use App\Models\ErpSetting;
 use App\Models\Location;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderLine;
@@ -48,6 +49,8 @@ class PurchaseOrderService
      */
     public function create(array $data, int $userId): PurchaseOrder
     {
+        ErpSetting::guardLocalStock('Purchasing');
+
         return Tx::run(function () use ($data, $userId) {
             $this->checkParties($data);
             $po = PurchaseOrder::create([
@@ -114,6 +117,8 @@ class PurchaseOrderService
      */
     public function receive(PurchaseOrder $po, array $data, int $userId): StockDocument
     {
+        ErpSetting::guardLocalStock('Receiving stock');
+
         return Tx::run(function () use ($po, $data, $userId) {
             $po = PurchaseOrder::lockForUpdate()->findOrFail($po->id);
             $this->mustBe($po, ['ordered', 'partial'], 'Send the order before receiving it.');

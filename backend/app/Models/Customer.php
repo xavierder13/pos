@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 // A known buyer: loyalty points (changed only by SaleService), TIN for invoices, senior / PWD ID on file.
-#[Fillable(['code', 'name', 'phone', 'email', 'address', 'tin', 'sc_pwd_type', 'sc_pwd_id', 'notes', 'active'])]
+#[Fillable(['code', 'name', 'phone', 'email', 'address', 'tin', 'sc_pwd_type', 'sc_pwd_id', 'notes', 'active', 'erp_synced'])]
 class Customer extends Model
 {
     use AuditsActivity, HasAttachments;
@@ -24,7 +24,7 @@ class Customer extends Model
      */
     protected function casts(): array
     {
-        return ['active' => 'boolean', 'points' => 'integer'];
+        return ['active' => 'boolean', 'points' => 'integer', 'erp_synced' => 'boolean'];
     }
 
     public const SC_PWD_TYPES = ['senior', 'pwd'];

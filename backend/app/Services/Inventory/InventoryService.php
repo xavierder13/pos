@@ -3,6 +3,7 @@
 namespace App\Services\Inventory;
 
 use App\Exceptions\BusinessRuleException;
+use App\Models\ErpSetting;
 use App\Models\Location;
 use App\Models\Product;
 use App\Models\StockDocument;
@@ -183,6 +184,8 @@ class InventoryService
      */
     public function receive(array $data, int $userId): StockDocument
     {
+        ErpSetting::guardLocalStock('Receiving stock', array_column($data['lines'] ?? [], 'product_id'));
+
         return Tx::run(function () use ($data, $userId) {
             $location = $this->activeLocation($data['location_id']);
             if (! empty($data['supplier_id'])) {
@@ -210,6 +213,8 @@ class InventoryService
      */
     public function opening(array $data, int $userId): StockDocument
     {
+        ErpSetting::guardLocalStock('Opening stock', array_column($data['lines'] ?? [], 'product_id'));
+
         return Tx::run(function () use ($data, $userId) {
             $location = $this->activeLocation($data['location_id']);
             $doc = $this->newDocument('opening', $location->id, $userId, $data);
@@ -230,6 +235,8 @@ class InventoryService
      */
     public function adjust(array $data, int $userId): StockDocument
     {
+        ErpSetting::guardLocalStock('Adjusting stock', array_column($data['lines'] ?? [], 'product_id'));
+
         return Tx::run(function () use ($data, $userId) {
             $location = $this->activeLocation($data['location_id']);
             $doc = $this->newDocument('adjustment', $location->id, $userId, $data);
@@ -249,6 +256,7 @@ class InventoryService
      */
     public function transfer(array $data, int $userId): StockDocument
     {
+        ErpSetting::guardLocalStock('Transferring stock', array_column($data['lines'] ?? [], 'product_id'));
         if ((int) $data['location_id'] === (int) $data['to_location_id']) {
             throw new BusinessRuleException('Choose two different locations.');
         }

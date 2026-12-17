@@ -77,3 +77,16 @@ running session: the register keeps the ticket in memory only, so a 403 mid-sale
 it. A session lasts at most the session duration (≤ 7 days), so the change still comes promptly. A forced or
 expired change must pick a different password, by the profile and by the reset link alike. The POS PIN is a
 separate credential and keeps working for manager overrides while the password is expired.
+
+## D14 · The ERP owns the books, items and stock; the POS sends each Z through an outbox (2026-12-17)
+
+Connected to the company ERP (`~/projects/erp`), the POS keeps only the till: items, prices, customers and stock
+valuation come down from the ERP (`erp:pull`, every 15 minutes, `updated_since` cursors), and each closed shift goes up
+once as one upload (`POST /api/v1/pos/shifts`), not sale by sale: the ERP books a shift as invoices, credit memos and a
+settlement in one transaction, and its key (store + terminal + Z) makes a resend harmless. The upload waits in
+`erp_shift_uploads`, written in the close's own transaction, so a shift is never lost to a network failure; it is sent
+right after the close's response (never during it: the cashier doesn't wait on the ERP) and retried with a growing wait.
+Stock here = the ERP's on hand less what this location sold in shifts the ERP hasn't posted, applied as one adjustment;
+uploads and pulls share one lock so a shift can't post between the two reads. While connected the POS's purchasing,
+receipts, adjustments, transfers and counts are refused (one place for purchasing and valuation), except lines of lot /
+serial products: the ERP's stock list has no lots, so their stock stays here until it does.

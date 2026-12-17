@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 // A variant has a parent_id (the product that groups the variants on the register) and a variant_name;
 // a product with active variants is not sold itself. Modifier groups add options at the till.
 #[Fillable(['sku', 'barcode', 'name', 'description', 'category_id', 'parent_id', 'variant_name', 'unit', 'price', 'cost', 'tax_class',
-    'sc_pwd_eligible', 'track_stock', 'tracking', 'reorder_level', 'active'])]
+    'sc_pwd_eligible', 'track_stock', 'tracking', 'reorder_level', 'active', 'erp_synced'])]
 class Product extends Model
 {
     use AuditsActivity, HasAttachments;
@@ -37,6 +37,7 @@ class Product extends Model
             'track_stock' => 'boolean',
             'reorder_level' => 'decimal:3',
             'active' => 'boolean',
+            'erp_synced' => 'boolean',
         ];
     }
 

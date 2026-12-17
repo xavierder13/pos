@@ -9,6 +9,10 @@ pay-outs (voided sales excluded). Z numbers per terminal (`next_z_no`). Grand to
 ending − its shift's sales. Permissions `shift-use` (till), `shift-list` (back office). Logged in the
 activity log (Shifts).
 
+Closing a shift while connected to the ERP queues it in `erp_shift_uploads` (same transaction) and `ShiftController`
+sends it after the response; `erp:sync` (scheduler, every 5 min) retries. The payload is the shift's completed sales and
+its returns as recorded (centavos, VAT included; `ErpSyncService::payload`): never rebuild it from current prices.
+
 ## Rules
 
 - Void, refund, price override, big discount, no-sale: permission + audit entry (who, when, before/after).

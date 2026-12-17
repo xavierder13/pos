@@ -8,6 +8,7 @@ use App\Http\Requests\Shifts\CloseShiftRequest;
 use App\Http\Requests\Shifts\OpenShiftRequest;
 use App\Http\Resources\Shifts\ShiftResource;
 use App\Models\Shift;
+use App\Services\Erp\ErpSyncService;
 use App\Services\Shifts\ShiftService;
 use App\Support\ListSort;
 use Illuminate\Http\JsonResponse;
@@ -71,6 +72,8 @@ class ShiftController extends Controller
     public function close(CloseShiftRequest $request, Shift $shift): ShiftResource
     {
         $data = $request->validated();
+        // the closed shift goes to the ERP right after the response (erp:sync sends it later if this can't)
+        dispatch(fn () => app(ErpSyncService::class)->sendDue())->afterResponse();
 
         return $this->withReport($this->shifts->close($shift, $data['counted_cash'], $data['notes'] ?? null, $request->user()))
             ->additional(['message' => 'Shift closed.']);

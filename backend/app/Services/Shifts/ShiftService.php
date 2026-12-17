@@ -9,6 +9,7 @@ use App\Models\SalePayment;
 use App\Models\Shift;
 use App\Models\Terminal;
 use App\Models\User;
+use App\Services\Erp\ErpSyncService;
 use App\Support\ListSort;
 use App\Support\Tx;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -115,6 +116,7 @@ class ShiftService
                 'summary' => $summary + ['z_number' => $zNumber, 'counted_cash' => $countedCash, 'cash_difference' => $countedCash - $summary['cash']['expected']],
                 'notes' => $notes,
             ])->save();
+            app(ErpSyncService::class)->queue($shift);   // waits for the ERP (sent after the response / by erp:sync)
             activity('Shifts')->event('closed')
                 ->withProperties(['shift_id' => $shift->id, 'z_number' => $zNumber, 'expected' => $summary['cash']['expected'], 'counted' => $countedCash])
                 ->log("Closed shift #{$shift->id} on {$terminal->code} (Z {$zNumber})");

@@ -859,6 +859,45 @@ const ARTICLES = [
     related: ['navigation'],
   },
 
+  {
+    id: 'erp-connection', category: 'admin', title: 'Connect the POS to the ERP',
+    path: '/administration/erp-connection', permissions: ['erp-connection-edit', 'erp-sync-list'],
+    summary: 'Take items, prices, customers and stock from the company\'s ERP and post every closed shift there.',
+    keywords: ['erp', 'connect', 'integration', 'sync', 'accounting', 'books', 'sap', 'items', 'prices', 'z reading'],
+    steps: [
+      'In the **ERP**: Sales → **POS Stores** → add one per store (its code, warehouse, walk-in customer, cash / card / e-wallet accounts, tax codes, price list).',
+      'In the **ERP**: Administration → **Integrations** → add an API client with the **POS Sync** role, the **pos:sync** scope and the store\'s warehouse. Copy its client ID and secret (the secret is shown once).',
+      'Here: **Setup → Locations** → edit each store location → **ERP store code** = the store\'s code in the ERP.',
+      '**Administration → ERP Connection**: the ERP address, **Client ID** and **Client secret**, turn on **Connected**, **Save**, then **Test connection**. Each location shows its ERP store, warehouse and walk-in customer.',
+      '**Administration → ERP Sync → From the ERP → Pull now** brings the items, prices, customers and stock the first time.',
+    ],
+    expected: [
+      'Items, prices, customers and stock are pulled again every 15 minutes (only what changed).',
+      'Every closed shift is sent right after the close and posts in the ERP as invoices, credit memos and a settlement.',
+      'Purchasing, stock receipts, adjustments, transfers and counts are done in the ERP while connected; here they say so.',
+    ],
+    tips: [
+      'Stock here = the ERP\'s on hand less what this store sold in shifts the ERP hasn\'t posted yet, so nothing is counted twice.',
+      'A customer pulled from the ERP is billed to its own account; one made only here (e.g. a senior\'s record) counts as a walk-in sale.',
+      'The automatic runs need the scheduler container (production: `scheduler` in docker-compose.prod.yml).',
+    ],
+    related: ['erp-sync', 'locations'],
+  },
+  {
+    id: 'erp-sync', category: 'admin', title: 'ERP Sync: shifts not posted and pulls',
+    path: '/administration/erp-sync', permissions: ['erp-sync-list'],
+    summary: 'See each closed shift\'s trip to the ERP, why one is not posted, and retry it.',
+    keywords: ['erp', 'sync', 'failed', 'retry', 'not posted', 'outbox', 'pull', 'shift'],
+    steps: [
+      '**Administration → ERP Sync → Shifts to the ERP**: each closed shift with its status: **posted**, **pending** (waiting to be sent), **failed** (with **Why not posted**).',
+      'Fix the reason: in the ERP (a closed period, an item or customer it doesn\'t know, a store setup) or here (a location\'s ERP store code, the connection).',
+      'Click **Retry** on the shift, or **Send now** for all of them. Failed shifts are also retried automatically, waiting longer each time (5 minutes up to 4 hours).',
+      '**From the ERP** lists each pull: products, prices, customers, stock lines adjusted, and any warning. **Pull now** runs one.',
+    ],
+    expected: ['A shift is never posted twice in the ERP, however many times it is sent.'],
+    related: ['erp-connection', 'shift-close'],
+  },
+
   // ── Troubleshooting ──
   {
     id: 'errors', category: 'faq', title: 'Messages you may see',

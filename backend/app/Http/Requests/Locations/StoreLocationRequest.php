@@ -31,6 +31,8 @@ class StoreLocationRequest extends FormRequest
     {
         return [
             'code' => ['required', 'string', 'max:20', 'alpha_dash', Rule::unique('locations', 'code')->ignore($this->route('location'))],
+            // the ERP's POS store this location sells as (ERP Sales → POS Stores); empty = not sent to the ERP
+            'erp_store_code' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9._-]+$/', Rule::unique('locations', 'erp_store_code')->ignore($this->route('location'))],
             'name' => ['required', 'string', 'max:255', Rule::unique('locations', 'name')->ignore($this->route('location'))],
             'type' => ['required', Rule::in(Location::TYPES)],
             'address' => ['nullable', 'string', 'max:500'],

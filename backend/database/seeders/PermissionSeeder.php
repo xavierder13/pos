@@ -31,6 +31,7 @@ class PermissionSeeder extends Seeder
         ReportPermissionSeeder::class,
         StoreSettingPermissionSeeder::class,
         PurchaseOrderPermissionSeeder::class,
+        ErpPermissionSeeder::class,
         ModifierGroupPermissionSeeder::class,
         // [make:module seeders]
     ];

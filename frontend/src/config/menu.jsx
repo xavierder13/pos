@@ -11,6 +11,7 @@
 //   only the group of the current page starts open, so the menu fits without scrolling
 
 import {
+  ApiOutlined, SyncOutlined,
   AuditOutlined, BarChartOutlined, CheckSquareOutlined, ClockCircleOutlined, DashboardOutlined, InboxOutlined, KeyOutlined, NodeIndexOutlined,
   QuestionCircleOutlined, SafetyOutlined, SettingOutlined, ShopOutlined, ShoppingCartOutlined, TagsOutlined, TeamOutlined, ToolOutlined,
 } from '@ant-design/icons';
@@ -81,6 +82,8 @@ const menu = [
       { key: 'audit-trail', label: 'Audit Trail', icon: <AuditOutlined />, path: '/administration/audit-trail', permissions: ['audit-trail-list'] },
       { key: 'approval-flows', label: 'Approval Flows', icon: <NodeIndexOutlined />, path: '/administration/approval-flows', permissions: ['approval-flow-edit'] },
       { key: 'session-settings', label: 'Session Settings', icon: <ClockCircleOutlined />, path: '/administration/session-settings', permissions: ['session-setting-edit'] },
+      { key: 'erp-connection', label: 'ERP Connection', icon: <ApiOutlined />, path: '/administration/erp-connection', permissions: ['erp-connection-edit', 'erp-sync-list'] },
+      { key: 'erp-sync', label: 'ERP Sync', icon: <SyncOutlined />, path: '/administration/erp-sync', permissions: ['erp-sync-list'] },
     ],
   },
   // [make:module menu] — generated modules' entries go above this line (move them into their module's group)

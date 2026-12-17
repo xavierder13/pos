@@ -46,6 +46,8 @@ const ShiftIndex = lazy(() => import('../pages/shifts/ShiftIndex'));
 const ShiftView = lazy(() => import('../pages/shifts/ShiftView'));
 const SalesReportPage = lazy(() => import('../pages/reports/SalesReportPage'));
 const StoreSettingsPage = lazy(() => import('../pages/settings/StoreSettingsPage'));
+const ErpConnectionPage = lazy(() => import('../pages/erp/ErpConnectionPage'));
+const ErpSyncPage = lazy(() => import('../pages/erp/ErpSyncPage'));
 const PurchaseOrderIndex = lazy(() => import('../pages/purchasing/PurchaseOrderIndex'));
 const PurchaseOrderView = lazy(() => import('../pages/purchasing/PurchaseOrderView'));
 const CountIndex = lazy(() => import('../pages/inventory/CountIndex'));
@@ -77,6 +79,8 @@ const permissionRoutes = [
   { permissions: ['permission-list'], path: '/administration/permissions', element: <PermissionIndex /> },
   { permissions: ['audit-trail-list'], path: '/administration/audit-trail', element: <AuditTrailIndex /> },
   { permissions: ['session-setting-edit'], path: '/administration/session-settings', element: <SessionSettingsPage /> },
+  { permissions: ['erp-connection-edit', 'erp-sync-list'], path: '/administration/erp-connection', element: <ErpConnectionPage /> },
+  { permissions: ['erp-sync-list'], path: '/administration/erp-sync', element: <ErpSyncPage /> },
   { permissions: ['approval-flow-edit'], path: '/administration/approval-flows', element: <ApprovalFlowIndex /> },
 
   { permissions: ['location-list'], path: '/locations', element: <LocationIndex /> },

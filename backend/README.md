@@ -53,6 +53,11 @@ docker compose exec app php artisan test
 image, opcache is on, there's no phpMyAdmin, MySQL isn't published, and nginx listens on
 127.0.0.1 for a reverse proxy. Never run `down -v` on it, because that deletes the database.
 
+The `scheduler` service runs `php artisan schedule:work` (same image): with the ERP connected it sends closed shifts
+(`erp:sync`, every 5 minutes) and pulls items, prices, customers and stock (`erp:pull`, every 15). Keep it running;
+without it shifts still go up right after each close, but failed ones aren't retried and nothing is pulled. In
+development it is optional: `docker compose --profile scheduler up -d scheduler`.
+
 ### Speed with many users at once
 
 Load-tested on 2026-12-02 with 300 cashiers and 40 back-office staff encoding at the same time

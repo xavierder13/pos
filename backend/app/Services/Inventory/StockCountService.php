@@ -3,6 +3,7 @@
 namespace App\Services\Inventory;
 
 use App\Exceptions\BusinessRuleException;
+use App\Models\ErpSetting;
 use App\Models\Location;
 use App\Models\Product;
 use App\Models\StockCount;
@@ -45,6 +46,8 @@ class StockCountService
      */
     public function create(array $data, int $userId): StockCount
     {
+        ErpSetting::guardLocalStock('Counting stock');
+
         return Tx::run(function () use ($data, $userId) {
             $location = Location::findOrFail($data['location_id']);
             if (! $location->active) {
@@ -93,6 +96,8 @@ class StockCountService
 
     public function post(StockCount $count, int $userId): StockCount
     {
+        ErpSetting::guardLocalStock('Counting stock');
+
         return Tx::run(function () use ($count, $userId) {
             $count = StockCount::lockForUpdate()->findOrFail($count->id);
             $this->mustBeDraft($count);

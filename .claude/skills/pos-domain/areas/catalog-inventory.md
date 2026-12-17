@@ -44,6 +44,11 @@
   `InventoryService::moveLine()`. Sales record `sale_lines.lots` / `serials`; voids and returns put back
   exactly those. Counts skip serial products; a batch surplus goes to lot `COUNT`, a shortfall FEFO.
 
+- Since 2026-12-17 (D14): **connected to the ERP**, products and customers with `erp_synced` come from it (`ErpSyncService::pull`)
+  and stock is refreshed from it (one ADJ, reason `erp-sync`); `ErpSetting::guardLocalStock()` refuses receipts, openings,
+  adjustments, transfers, counts and purchase orders unless every line is a lot / serial product. A new stock-writing path
+  calls it too.
+
 ## Still to build
 
 - Barcode / shelf label printing.

@@ -5,7 +5,9 @@ move shipped items to "Done" as one line each.
 
 ## Now
 
-- Next build: per-branch BIR details on invoices (Next 1).
+- Next build: **G1** cash count by denomination at close, then the other real-world gaps (G2–G8) between the numbered
+  items. The ERP connection is built (Done 2026-12-17); still open on it: lot / serial stock from the ERP, selling units
+  with G2, and charge sales with G4.
 
 ## Next
 
@@ -24,7 +26,7 @@ Ordered by what a PH store needs on day one; items 1–3 need nothing from the c
 6. Quick-service F&B: dine-in / take-out, order number, kitchen ticket, optional service charge.
 7. At BIR registration time (accountant / consultant): exact e-journal and e-sales file formats, invoice
    wording and the PTU / acknowledgement application. The POS already keeps what they ask for.
-8. **Connect the POS to the ERP** (`~/projects/erp`, SAP Business One-style; user, 2026-12-02). Common split, as
+8. ✅ (2026-12-17, see Done) **Connect the POS to the ERP** (`~/projects/erp`, SAP Business One-style; user, 2026-12-02). Common split, as
    SAP B1 + a store POS do it: the ERP owns master data and the books, the POS owns the till.
    - ERP → POS: items and prices, customers (business partners), warehouses ↔ locations, tax codes.
    - POS → ERP: each closed shift / Z reading as a sales summary (A/R invoice or journal entry per till per day,
@@ -38,6 +40,31 @@ Ordered by what a PH store needs on day one; items 1–3 need nothing from the c
    HRIS. Built in ChequeTrack and laravel-react-starter: copy `PermissionTransfer.jsx`, `permissionTransfer.css` and
    `RoleFormPage.jsx`, remove `RoleFormModal.jsx`, add the two routes. API unchanged. Small; needs nothing from the client.
 
+### Gaps from real-world use (analysis 2026-12-17)
+
+What PH minimarts, groceries, pharmacies and hardware stores use every day that this POS doesn't have yet (checked
+against the code). Ordered by how often a store hits it; sizes S / M / L.
+
+- **G1 Cash count by denomination at close (S).** Cashiers count the drawer by bill and coin (₱1000 … ₱0.25) on a
+  cash-count sheet; the close asks only a total today. Count by denomination (kept on the Z), optional **blind close**
+  (the cashier doesn't see the expected cash before counting), over / short on the reading.
+- **G2 Selling units and several barcodes per product (M).** Sell per piece, pack and case (each its own barcode and
+  price, stock in the base unit): minimarts, pharmacies (tablet / strip / box), hardware (piece / box). Today a product has
+  one unit and one barcode. Pairs with ERP item units (ERP `item_units`).
+- **G3 Promotions (M–L).** Dated price promotions (% or ₱ off an item / category), buy X get Y, bundles (3 for ₱100),
+  member prices for loyalty customers; best one applied automatically, shown on the receipt; never stacked with
+  senior / PWD (the law gives the better of the two). Today: only a manual sale discount.
+- **G4 Charge sales and collections (M).** "Utang" / charge accounts for named customers (hardware, B2B, staff):
+  a **Charge** tender with a credit limit, the customer's balance, and receiving their payments at the till. With the ERP
+  connected the charge stays open on the customer's A/R (the ERP already keeps unpaid named-customer sales open).
+- **G5 Weighed goods with scale barcodes (S).** Price- or weight-embedded EAN-13 (prefix 2x: item code + weight / price)
+  from the deli / produce scale. Quantities are already decimals; the scan doesn't parse them.
+- **G6 Exchanges in one transaction (M).** Return an item and take another, paying or refunding the difference, as one
+  visit (today: a return, then a separate sale and two payments).
+- **G7 Gift certificates (M).** Sell / redeem numbered gift certificates (common for malls and holidays): a liability
+  until used, a tender at the till, a balance per certificate.
+- **G8 Customer-facing display (S).** A second screen showing the lines, total and change (already in Next 3).
+
 ## Decisions
 
 - Separate frontend (SPA + Laravel API), no Inertia. (user, 2026-11-19)
@@ -47,6 +74,10 @@ Ordered by what a PH store needs on day one; items 1–3 need nothing from the c
   `.claude/skills/pos-domain/areas/ph-compliance.md`.
 
 - Multiple locations from the start (stores + warehouses). (user, 2026-11-19)
+- **POS ↔ ERP** (user, 2026-12-17): the ERP owns items, prices, customers, stock valuation, **purchasing and stock
+  receipts**, and the books; the POS owns the till. Sales post to the ERP **per Z reading** (one shift = one upload),
+  over the network through the ERP's Integration API. While connected the POS's own purchasing and stock documents are
+  off and its on-hand is refreshed from the ERP. The ERP is the books of record.
 - One GitHub repo for everything: `xavierder13/pos`, branch `master`; old project kept on `legacy-master`. (user, 2026-11-19)
 
 Settled 2026-12-02 from common PH practice (the user has no BIR background and asked Claude to decide):
@@ -67,14 +98,20 @@ Settled 2026-12-02 from common PH practice (the user has no BIR background and a
 
 ## Open questions (for the user)
 
-- POS ↔ ERP: which system owns items, prices, stock and purchasing? Post sales to the ERP per sale, per Z
-  reading, or per day? Same server / database host, or over the network? Is the ERP the books of record
-  (then it may need BIR CAS registration, not the POS)?
+- POS ↔ ERP: settled 2026-12-17 (Decisions). Still for the accountant: BIR CAS registration of the ERP as the books.
 
 - Product / brand name for the website (now the placeholder "Kahero POS")? Where should demo requests go
   (email, CRM, or an API endpoint in this backend)?
 
 ## Done
+
+- 2026-12-17 **Connected to the ERP** (D14): Administration → ERP Connection (address, API client ID and secret,
+  encrypted; Test connection), Locations → ERP store code, items / prices (the ERP store's price list, VAT added to a net
+  list) / customers / stock pulled every 15 minutes and on **Pull now**, each closed shift sent from an outbox right after
+  the close and by `erp:sync` every 5 minutes (retried 5 min → 4 h), Administration → ERP Sync (shifts not posted with the
+  reason, Retry, Send now, pulls). Purchasing and stock documents refused while connected (lot / serial lines excepted).
+  A `scheduler` container (prod; dev profile `scheduler`). ERP side in `~/projects/erp` (POS Stores, shift upload, POS
+  Shifts, POS Reconciliation). 162 backend tests.
 
 - 2026-12-03 Password expiry: per user "Password never expires" or expire within N days (blank = the default
   in Session Settings, 90); an expired password allows only the Set a new password screen, a different one required.

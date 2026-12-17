@@ -34,7 +34,7 @@ const LocationFormModal = ({ record, onClose, onSaved }) => {
       okText={isEdit ? 'Save' : 'Add'} onOk={save} confirmLoading={saving} onCancel={onClose}>
       <Form {...formProps} layout="vertical" disabled={saving}
         initialValues={isEdit
-          ? { code: record.code, name: record.name, type: record.type, address: record.address, active: record.active }
+          ? { code: record.code, erp_store_code: record.erp_store_code, name: record.name, type: record.type, address: record.address, active: record.active }
           : { type: 'store', active: true }}>
         <Form.Item name="type" label="Type">
           <Segmented block options={[{ value: 'store', label: 'Store (sells)' }, { value: 'warehouse', label: 'Warehouse (stock only)' }]} />
@@ -52,6 +52,11 @@ const LocationFormModal = ({ record, onClose, onSaved }) => {
             </Form.Item>
           </Col>
         </Row>
+        <Form.Item name="erp_store_code" label="ERP store code"
+          tooltip="The store's code in the ERP (ERP → Sales → POS Stores). Closed shifts of this location's terminals are sent to that store. Empty: not sent."
+          rules={[{ pattern: /^[A-Za-z0-9._-]+$/, message: 'Letters, digits, ., - and _ only.' }]}>
+          <Input maxLength={20} placeholder="e.g. MAIN01" />
+        </Form.Item>
         <Form.Item name="address" label="Address">
           <Input.TextArea rows={2} maxLength={500} />
         </Form.Item>
