@@ -26,12 +26,11 @@ const ErpConnectionPage = () => {
   const load = useCallback(async () => {
     try {
       const { data } = await erpApi.getConnection();
-      setState(data.data);
-      form.setFieldsValue({ enabled: data.data.enabled, base_url: data.data.base_url, client_id: data.data.client_id, client_secret: '' });
+      setState(data.data);   // the form takes its first values from it (initialValues): it isn't mounted before
     } catch (error) {
       handleApiError(error, message);
     }
-  }, [form, message]);
+  }, [message]);
 
   useEffect(() => {
     const run = async () => { await load(); };
@@ -81,7 +80,8 @@ const ErpConnectionPage = () => {
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={12}>
           <Card title="Connection" size="small">
-            <Form form={form} layout="vertical" disabled={!canEdit || saving}>
+            <Form form={form} layout="vertical" disabled={!canEdit || saving}
+              initialValues={{ enabled: state.enabled, base_url: state.base_url, client_id: state.client_id, client_secret: '' }}>
               <Form.Item name="enabled" label="Connected" valuePropName="checked">
                 <Switch />
               </Form.Item>
