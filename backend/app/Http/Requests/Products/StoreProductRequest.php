@@ -22,6 +22,8 @@ class StoreProductRequest extends FormRequest
         $this->merge([
             'sku' => is_string($this->sku) ? strtoupper(trim($this->sku)) : $this->sku,
             'barcode' => is_string($this->barcode) && trim($this->barcode) !== '' ? trim($this->barcode) : null,
+            ...(is_array($this->units) ? ['units' => array_map(fn ($u) => is_array($u)
+                ? ['barcode' => is_string($u['barcode'] ?? null) && trim($u['barcode']) !== '' ? trim($u['barcode']) : null] + $u : $u, $this->units)] : []),
             'reorder_level' => $this->reorder_level ?? 0,
         ]);
     }
@@ -33,7 +35,18 @@ class StoreProductRequest extends FormRequest
     {
         return [
             'sku' => ['required', 'string', 'max:64', Rule::unique('products', 'sku')->ignore($this->route('product'))],
-            'barcode' => ['nullable', 'string', 'max:64', Rule::unique('products', 'barcode')->ignore($this->route('product'))],
+            'barcode' => ['nullable', 'string', 'max:64', Rule::unique('products', 'barcode')->ignore($this->route('product')),
+                Rule::unique('product_units', 'barcode')->where(fn ($q) => $q->where('product_id', '!=', $this->route('product')?->id ?? 0))],
+            // selling units besides the base one (G2): [{ id?, name, factor (base units in one), barcode?, price? (centavos; null =
+            // factor × price), active? }]; sent = the full list (missing ones are removed); stock-tracked lots / serials can't have any
+            'units' => ['sometimes', 'array', 'max:10'],
+            'units.*.id' => ['nullable', 'integer'],
+            'units.*.name' => ['required', 'string', 'max:40', 'distinct:ignore_case'],
+            'units.*.factor' => ['required', 'numeric', 'decimal:0,3', 'gt:0', 'max:99999'],
+            'units.*.barcode' => ['nullable', 'string', 'max:64', 'distinct', 'different:barcode', Rule::unique('products', 'barcode'),
+                Rule::unique('product_units', 'barcode')->where(fn ($q) => $q->where('product_id', '!=', $this->route('product')?->id ?? 0))],
+            'units.*.price' => ['nullable', 'integer', 'min:0', 'max:99999999999'],
+            'units.*.active' => ['sometimes', 'boolean'],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
@@ -64,6 +77,9 @@ class StoreProductRequest extends FormRequest
             'parent_id.exists' => 'Choose a main product (not a variant) as the parent.',
             'parent_id.not_in' => 'A product can\'t be its own variant.',
             'variant_name.required_with' => 'Name the variant, e.g. Large or Red.',
+            'units.*.barcode.unique' => 'Another product or unit already has this barcode.',
+            'units.*.barcode.different' => 'This is the product\'s own barcode (the base unit).',
+            'units.*.name.distinct' => 'Two units have the same name.',
         ];
     }
 }

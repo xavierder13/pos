@@ -57,6 +57,7 @@ class ProductService
             }
             $product = Product::create($data);
             $this->syncGroups($product, $data);
+            $this->syncUnits($product, $data);
 
             return $this->find($product);
         });
@@ -76,6 +77,7 @@ class ProductService
             }
             $product->update($data);
             $this->syncGroups($product, $data);
+            $this->syncUnits($product, $data);
 
             return $this->find($product);
         });
@@ -83,7 +85,7 @@ class ProductService
 
     public function find(Product $product): Product
     {
-        return $product->load(['category:id,name', 'parent:id,sku,name', 'modifierGroups:id,name',
+        return $product->load(['category:id,name', 'parent:id,sku,name', 'modifierGroups:id,name', 'units',
             'variants' => fn ($q) => $q->select('id', 'parent_id', 'sku', 'name', 'variant_name', 'price', 'active')->orderBy('variant_name')])
             ->loadSum('stockLevels as on_hand', 'quantity');
     }
@@ -96,6 +98,47 @@ class ProductService
         if (array_key_exists('modifier_group_ids', $data)) {
             $product->modifierGroups()->sync(collect($data['modifier_group_ids'])->values()->mapWithKeys(fn ($id, $i) => [$id => ['sort' => $i]])->all());
         }
+    }
+
+    /**
+     * The product's selling units as sent (the full list): kept by id, the rest removed (sold lines keep their unit's name
+     * and factor). Only plain products: lot / serial tracking needs every piece counted in the base unit, and a product
+     * with variants sells through them.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function syncUnits(Product $product, array $data): void
+    {
+        $units = $data['units'] ?? null;
+        if ($units === null) {
+            if (($product->tracking ?? 'none') !== 'none' && $product->units()->where('active', true)->exists()) {
+                throw new BusinessRuleException('A product sold by lot or serial number is sold in its base unit only: remove its selling units first.');
+            }
+
+            return;
+        }
+        if ($units && ($product->tracking ?? 'none') !== 'none') {
+            throw new BusinessRuleException('A product sold by lot or serial number is sold in its base unit only (no packs or boxes).');
+        }
+        if ($units && $product->variants()->exists()) {
+            throw new BusinessRuleException('Give the units to each variant: this product sells through its variants.');
+        }
+        $existing = $product->units()->get()->keyBy('id');
+        $keep = [];
+        foreach (array_values($units) as $i => $u) {
+            $row = ['name' => trim($u['name']), 'factor' => (string) $u['factor'], 'barcode' => $u['barcode'] ?? null,
+                'price' => $u['price'] ?? null, 'active' => $u['active'] ?? true, 'sort' => $i];
+            if (bccomp($row['factor'], '1', 3) === 0 && $row['price'] === null && $row['barcode'] === null) {
+                throw new BusinessRuleException("Unit {$row['name']}: one of it is the base unit; give it its own barcode or price, or remove it.");
+            }
+            $unit = ! empty($u['id']) ? $existing->get((int) $u['id']) : null;
+            if (! empty($u['id']) && ! $unit) {
+                throw new BusinessRuleException("Unit {$row['name']} doesn't belong to this product.");
+            }
+            $unit ? $unit->update($row) : $unit = $product->units()->create($row);
+            $keep[] = $unit->id;
+        }
+        $product->units()->whereNotIn('id', $keep)->delete();
     }
 
     public function delete(Product $product): void

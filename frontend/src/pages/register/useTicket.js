@@ -6,7 +6,8 @@
 // disagree). Money is integer centavos; quantities may be decimals (weighed items).
 // Held tickets live on the server (registerApi.hold) — this hook only swaps tickets in and out.
 // A line is a product + its chosen modifiers (`key`); the same product with other options is another line,
-// and the line price is the product price + the options' prices (the server prices it the same way).
+// and the line price is the product price + the options' prices (the server prices it the same way). A selling unit
+// (pack, box: `unitId`) is another line too, priced at the unit's price; `unit` is what the receipt says.
 
 import { useMemo, useReducer } from 'react';
 import { computeSale } from '../../utils/saleMath';
@@ -15,7 +16,7 @@ export const emptySale = () => ({ lines: [], discountPct: 0, overridePin: null, 
 
 const round3 = (n) => Math.round(n * 1000) / 1000;
 
-export const lineKey = (productId, modifiers = []) => [productId, ...modifiers.map((m) => m.id).sort((a, b) => a - b)].join(':');
+export const lineKey = (productId, modifiers = [], unitId = null) => [unitId ? `${productId}u${unitId}` : productId, ...modifiers.map((m) => m.id).sort((a, b) => a - b)].join(':');
 
 const reducer = (state, action) => {
   const { sale } = state;
@@ -34,12 +35,12 @@ const reducer = (state, action) => {
     }
     case 'add': {
       const { product, qty = 1, modifiers = [] } = action;
-      const key = lineKey(product.id, modifiers);
+      const key = lineKey(product.id, modifiers, product.unit_id);
       const found = sale.lines.find((l) => l.key === key);
       const lines = found
         ? sale.lines.map((l) => (l.key === key ? { ...l, qty: round3(l.qty + qty) } : l))
         : [...sale.lines, {
-          key, id: product.id, sku: product.sku, name: product.name, unit: product.unit, modifiers,
+          key, id: product.id, unitId: product.unit_id ?? null, sku: product.sku, name: product.name, unit: product.unit, modifiers,
           price: product.price + modifiers.reduce((s, m) => s + m.price, 0),
           taxClass: product.tax_class ?? 'vatable', scPwdEligible: !!product.sc_pwd_eligible, qty,
         }];
@@ -62,7 +63,7 @@ const reducer = (state, action) => {
     case 'load':
       return {
         ...state,
-        sale: { ...emptySale(), ...action.sale, lines: (action.sale.lines ?? []).map((l) => ({ modifiers: [], ...l, key: l.key ?? lineKey(l.id, l.modifiers) })) },
+        sale: { ...emptySale(), ...action.sale, lines: (action.sale.lines ?? []).map((l) => ({ modifiers: [], ...l, key: l.key ?? lineKey(l.id, l.modifiers, l.unitId) })) },
         lastAddedId: null,
       };
     case 'clear':

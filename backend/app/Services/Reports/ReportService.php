@@ -66,7 +66,9 @@ class ReportService
 
         $lines = fn () => DB::table('sale_lines')->join('sales', 'sales.id', '=', 'sale_lines.sale_id')->whereIn('sale_lines.sale_id', $ids());
         $lineSigned = fn (string $col) => "SUM(CASE WHEN sales.type = 'return' THEN -sale_lines.{$col} ELSE sale_lines.{$col} END)";
-        $byProduct = $lines()->selectRaw("sale_lines.product_id, MAX(sale_lines.sku) as sku, MAX(sale_lines.name) as name, MAX(sale_lines.unit) as unit, {$lineSigned('quantity')} as quantity, {$lineSigned('net_total')} as net_sales")
+        // quantities in the base unit (a box of 12 counts 12), so packs and pieces add up
+        $byProduct = $lines()->leftJoin('products', 'products.id', '=', 'sale_lines.product_id')
+            ->selectRaw("sale_lines.product_id, MAX(sale_lines.sku) as sku, MAX(sale_lines.name) as name, MAX(COALESCE(products.unit, sale_lines.unit)) as unit, {$lineSigned('quantity * sale_lines.unit_factor')} as quantity, {$lineSigned('net_total')} as net_sales")
             ->groupBy('sale_lines.product_id')->orderByDesc('net_sales')->limit(50)->get()
             ->map(fn ($r) => ['product_id' => $r->product_id, 'sku' => $r->sku, 'name' => $r->name, 'unit' => $r->unit, 'quantity' => (float) $r->quantity, 'net_sales' => (int) $r->net_sales]);
 

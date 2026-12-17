@@ -71,6 +71,12 @@ class Product extends Model
         return $this->belongsToMany(ModifierGroup::class)->withPivot('sort')->orderByPivot('sort');
     }
 
+    /** @return HasMany<ProductUnit, $this> selling units besides the base one (pack, box, case) */
+    public function units(): HasMany
+    {
+        return $this->hasMany(ProductUnit::class)->orderBy('sort')->orderBy('factor');
+    }
+
     /** @return HasMany<StockLevel, $this> */
     public function stockLevels(): HasMany
     {

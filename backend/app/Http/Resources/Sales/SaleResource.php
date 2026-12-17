@@ -55,7 +55,7 @@ class SaleResource extends JsonResource
             'lines_count' => $this->whenCounted('lines'),
             'lines' => $this->whenLoaded('lines', fn () => $this->lines->map(fn ($l) => [
                 'id' => $l->id, 'product_id' => $l->product_id, 'original_line_id' => $l->original_line_id,
-                'sku' => $l->sku, 'name' => $l->name, 'unit' => $l->unit, 'tax_class' => $l->tax_class, 'sc_pwd_eligible' => $l->sc_pwd_eligible,
+                'sku' => $l->sku, 'name' => $l->name, 'unit' => $l->unit, 'unit_id' => $l->unit_id, 'unit_factor' => (string) $l->unit_factor, 'tax_class' => $l->tax_class, 'sc_pwd_eligible' => $l->sc_pwd_eligible,
                 'price' => $l->price, 'modifiers' => $l->modifiers ?? [], 'lots' => $l->lots ?? [], 'serials' => $l->serials ?? [], 'quantity' => (float) $l->quantity, 'gross' => $l->gross,
                 'discount_amount' => $l->discount_amount, 'statutory_discount' => $l->statutory_discount,
                 'vat_exemption' => $l->vat_exemption, 'vat_amount' => $l->vat_amount, 'net_total' => $l->net_total,

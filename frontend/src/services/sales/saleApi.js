@@ -8,7 +8,7 @@ import axios from '../../api/axiosInstance';
 //          statutory_type: senior|pwd|null, statutory_id_no, statutory_name,
 //          subtotal, discount_amount, statutory_discount, vat_exemption, vatable_sales, vat_amount, exempt_sales,
 //          zero_rated_sales, total, paid_amount, change_amount, points_earned, points_redeemed, reason, note,
-//          lines?: [{ id, product_id, original_line_id, sku, name, unit, tax_class, sc_pwd_eligible, price (incl. modifiers), modifiers: [{ id, group, name, price }], lots: [{ lot_id, lot_no, expiry_date, quantity }], serials: [..], quantity, gross,
+//          lines?: [{ id, product_id, original_line_id, sku, name, unit (the selling unit's name when sold by pack / box), unit_id, unit_factor (base units per quantity), tax_class, sc_pwd_eligible, price (incl. modifiers), modifiers: [{ id, group, name, price }], lots: [{ lot_id, lot_no, expiry_date, quantity }], serials: [..], quantity, gross,
 //                     discount_amount, statutory_discount, vat_exemption, vat_amount, net_total, returned_quantity, restock }],
 //          payments?: [{ id, method: cash|card|ewallet|points, provider (ewallet), amount, tendered, reference }],
 //          returns?: [{ id, number, total, completed_at }], lines_count?, completed_at, voided_at, voider, void_reason }
@@ -19,7 +19,7 @@ import axios from '../../api/axiosInstance';
 // override_pin (complete, createReturn): a supervisor's POS PIN when the cashier lacks sale-discount-override /
 //   sale-return; 403 "needs a manager PIN" / "Wrong PIN.", 429 after 5 wrong PINs a minute. Sale.approver = { id, name } | null.
 // - complete({ id, terminal_id, customer_id?, discount_pct?, statutory?: {type,id_no,name},
-//              lines: [{ product_id, quantity, modifier_ids?, serials? (serial-tracked: one per unit) }], payments: [{ method, provider? (ewallet: gcash|maya|qrph|other, required), amount, reference? (required for ewallet) }], note?, held_sale_id? })
+//              lines: [{ product_id, unit_id? (a selling unit: pack / box; priced at its price, stock moves quantity × its factor), quantity, modifier_ids?, serials? (serial-tracked: one per unit) }], payments: [{ method, provider? (ewallet: gcash|maya|qrph|other, required), amount, reference? (required for ewallet) }], note?, held_sale_id? })
 //     → 201 { data: Sale, message } (200 = the same id again)                 (register-use; 422 rules, 403 discount over limit)
 // - void(id, { reason }) → { data: Sale, message }                             (sale-void; only while the shift is open)
 // - createReturn(id, { id, terminal_id, reason, override_pin?, refund_method: cash|card|ewallet, reference?,

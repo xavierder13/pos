@@ -49,6 +49,10 @@
   adjustments, transfers, counts and purchase orders unless every line is a lot / serial product. A new stock-writing path
   calls it too.
 
+- Selling units (G2, 2026-12-18): `product_units` (factor, own barcode / price). A sale line's `quantity` is in its unit and
+  `unit_factor` converts to base units: anything that moves or counts stock from sale lines multiplies by it (SaleService
+  void / return, ErpSyncService payload and unposted(), ReportService by product). Barcodes are unique across products and units.
+
 ## Still to build
 
 - Barcode / shelf label printing.

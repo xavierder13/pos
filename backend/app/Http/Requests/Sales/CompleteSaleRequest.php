@@ -33,6 +33,7 @@ class CompleteSaleRequest extends FormRequest
             'lines' => ['required', 'array', 'min:1', 'max:300'],
             'lines.*.product_id' => ['required', 'integer'],
             'lines.*.quantity' => ['required', 'numeric', 'decimal:0,3', 'gt:0', 'max:99999'],
+            'lines.*.unit_id' => ['nullable', 'integer'],   // a selling unit of the product (pack, box); none = the base unit
             'lines.*.modifier_ids' => ['sometimes', 'array', 'max:50'],
             'lines.*.modifier_ids.*' => ['integer'],
             'lines.*.serials' => ['sometimes', 'array', 'max:1000'],   // serial-tracked products: one per unit

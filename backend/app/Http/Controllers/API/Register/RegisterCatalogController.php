@@ -31,7 +31,7 @@ class RegisterCatalogController extends Controller
         return response()->json([
             'large_catalog' => $large,
             'categories' => Category::where('active', true)->orderBy('name')->get(['id', 'name']),
-            'products' => $large ? [] : self::shape(Product::where('active', true)->orderBy('name')->with('modifierGroups:id')->get(self::FIELDS)),
+            'products' => $large ? [] : self::shape(Product::where('active', true)->orderBy('name')->with(['modifierGroups:id', 'units' => fn ($q) => $q->where('active', true)])->get(self::FIELDS)),
             'modifier_groups' => ModifierGroup::where('active', true)->with(['modifiers' => fn ($q) => $q->where('active', true)])->orderBy('name')->get()
                 ->map(fn (ModifierGroup $g) => $g->only(['id', 'name', 'min_select', 'max_select']) + ['modifiers' => $g->modifiers->map->only(['id', 'name', 'price'])]),
             'locations' => Location::where('active', true)->where('type', 'store')->orderBy('name')->get(['id', 'code', 'name']),
@@ -52,12 +52,14 @@ class RegisterCatalogController extends Controller
         ]);
         $search = trim($f['search'] ?? '');
         $rows = Product::where('active', true)
-            ->with('modifierGroups:id')->withCount(['variants' => fn ($q) => $q->where('active', true)])
+            ->with(['modifierGroups:id', 'units' => fn ($q) => $q->where('active', true)])->withCount(['variants' => fn ($q) => $q->where('active', true)])
             ->when($f['parent_id'] ?? null, fn ($q, $id) => $q->where('parent_id', $id), fn ($q) => $q->when($search === '', fn ($q) => $q->whereNull('parent_id')))
             ->when($f['category_id'] ?? null, fn ($q, $id) => $q->where('category_id', $id))
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q->where('barcode', $search)->orWhere('sku', $search)
+                ->orWhereHas('units', fn ($u) => $u->where('barcode', $search)->where('active', true))
                 ->orWhere('name', 'like', '%'.addcslashes($search, '%_\\').'%')->orWhere('sku', 'like', addcslashes($search, '%_\\').'%')))
-            ->orderByRaw('CASE WHEN barcode = ? OR sku = ? THEN 0 ELSE 1 END', [$search, $search])->orderBy('name')
+            ->orderByRaw('CASE WHEN barcode = ? OR sku = ? OR EXISTS (SELECT 1 FROM product_units pu WHERE pu.product_id = products.id AND pu.barcode = ?) THEN 0 ELSE 1 END',
+                [$search, $search, $search])->orderBy('name')
             ->limit(60)->get([...self::FIELDS]);
 
         return response()->json(['data' => self::shape($rows)]);
@@ -69,7 +71,10 @@ class RegisterCatalogController extends Controller
      */
     private static function shape($rows)
     {
+        // units: the selling units (pack, box …) at their selling price; a scan of a unit's barcode adds that unit
         return $rows->map(fn (Product $p) => $p->only(self::FIELDS) + ['modifier_group_ids' => $p->modifierGroups->pluck('id')]
+            + ['units' => $p->units->map(fn ($u) => ['id' => $u->id, 'name' => $u->name, 'factor' => (float) $u->factor, 'barcode' => $u->barcode,
+                'price' => $u->priceFrom((int) $p->price)])->values()]
             + (isset($p->variants_count) ? ['variants_count' => $p->variants_count] : []));
     }
 }

@@ -42,6 +42,7 @@ import CustomerModal from './CustomerModal';
 import StatutoryModal from './StatutoryModal';
 import OpenShiftPanel from './OpenShiftPanel';
 import ShiftModal from './ShiftModal';
+import { unitByBarcode, unitChoices } from './sellingUnits';
 import ReturnModal from './ReturnModal';
 import OutboxDrawer from './OutboxDrawer';
 import useOutbox from './useOutbox';
@@ -185,7 +186,7 @@ const RegisterPage = () => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return catalog.products.filter((p) => (category === 'all' || p.category_id === category)
       && (words.length ? true : !p.parent_id)
-      && words.every((w) => `${p.name} ${p.sku} ${p.barcode ?? ''}`.toLowerCase().includes(w)));
+      && words.every((w) => `${p.name} ${p.sku} ${p.barcode ?? ''} ${(p.units ?? []).map((u) => u.barcode ?? '').join(' ')}`.toLowerCase().includes(w)));
   }, [large, remote.items, catalog.products, query, category]);
 
   const focusSearch = () => setTimeout(() => searchRef.current?.focus(), 0);
@@ -199,6 +200,8 @@ const RegisterPage = () => {
     if (large && product.variants_count > 0) {
       try { variants = (await registerApi.products({ parent_id: product.id })).data.data; } catch (error) { handleApiError(error, message); return; }
     }
+    // a product sold in several units (piece, pack, box): which one (then its options)
+    if (!variants.length && product.units?.length && product.unit_id === undefined) { setOptions({ product, variants: unitChoices(product) }); return; }
     if (variants.length || groupsOf(product).length) { setOptions({ product, variants }); return; }
     if (product.tracking === 'serial') { setSerialFor(product); return; }
     ticket.add(product);
@@ -212,12 +215,15 @@ const RegisterPage = () => {
     if (large) {
       try {
         const { data } = await registerApi.products({ search: query.trim() });
-        const hit = data.data.find((p) => p.barcode?.toLowerCase() === code || p.sku.toLowerCase() === code) ?? (data.data.length === 1 ? data.data[0] : null);
+        const hit = data.data.find((p) => p.barcode?.toLowerCase() === code || p.sku.toLowerCase() === code)
+          ?? data.data.map((p) => unitByBarcode(p, code)).find(Boolean) ?? (data.data.length === 1 ? data.data[0] : null);
         if (hit) { setQuery(''); addProduct(hit); } else message.warning(data.data.length ? 'Several products match: tap one' : `No product for “${query.trim()}”`);
       } catch (error) { handleApiError(error, message); }
       return;
     }
-    const exact = catalog.products.find((p) => p.barcode?.toLowerCase() === code || p.sku.toLowerCase() === code);
+    // a product's own barcode / SKU = its base unit; a unit's barcode = that unit (a box scanned is a box sold)
+    const exact = catalog.products.find((p) => p.barcode?.toLowerCase() === code || p.sku.toLowerCase() === code)
+      ?? catalog.products.map((p) => unitByBarcode(p, code)).find(Boolean);
     const pick = exact ?? (products.length === 1 ? products[0] : null);
     if (pick) { setQuery(''); addProduct(pick); } else {
       message.warning(products.length ? 'Several products match: tap one' : `No product for “${query.trim()}”`);
@@ -275,7 +281,7 @@ const RegisterPage = () => {
     override_pin: sale.overridePin || undefined,
     statutory: sale.statutory ?? undefined,
     note: sale.note || undefined,
-    lines: sale.lines.map((l) => ({ product_id: l.id, quantity: l.qty, modifier_ids: (l.modifiers ?? []).map((m) => m.id), serials: l.serials ?? undefined })),
+    lines: sale.lines.map((l) => ({ product_id: l.id, unit_id: l.unitId ?? undefined, quantity: l.qty, modifier_ids: (l.modifiers ?? []).map((m) => m.id), serials: l.serials ?? undefined })),
   });
 
   // print a receipt / reading: through the agent when set up, else (or if it fails) the browser dialog
@@ -540,9 +546,15 @@ const RegisterPage = () => {
       {options && (
         <OptionsModal product={options.product} variants={options.variants} groupsOf={groupsOf} onClose={() => { setOptions(null); focusSearch(); }}
           onAdd={(p, mods) => {
+            const all = [...(options.mods ?? []), ...mods];
+            // a variant with units: now which unit (its options are chosen already)
+            if (p.units?.length && p.unit_id === undefined) {
+              setOptions({ product: p, variants: unitChoices(p).map((u) => ({ ...u, modifier_group_ids: [] })), mods: all });
+              return;
+            }
             setOptions(null);
             if (p.tracking === 'serial') { setSerialFor(p); return; }
-            ticket.add(p, 1, mods);
+            ticket.add(p, 1, all);
             focusSearch();
           }} />
       )}

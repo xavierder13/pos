@@ -10,6 +10,7 @@ use App\Models\ErpSetting;
 use App\Models\ErpShiftUpload;
 use App\Models\Location;
 use App\Models\Product;
+use App\Models\ProductUnit;
 use App\Models\Sale;
 use App\Models\SaleLine;
 use App\Models\Shift;
@@ -174,7 +175,7 @@ class ErpSyncService
                 'total' => (int) $s->lines->sum('net_total'),
                 'lines' => $s->lines->map(fn (SaleLine $l) => array_filter([
                     'sku' => $l->sku,
-                    'quantity' => (string) $l->quantity,
+                    'quantity' => bcmul((string) $l->quantity, (string) ($l->unit_factor ?? '1'), 3),   // the ERP counts in the base unit
                     'amount' => (int) $l->net_total,
                     // a non-VAT store's sales carry no VAT: the ERP store's exempt code
                     'tax_class' => $vat ? $l->tax_class : 'exempt',
@@ -274,8 +275,11 @@ class ErpSyncService
             if ($product) {
                 $product->update($attributes);
             } else {
-                Product::create($attributes + ['sku' => $item['code'], 'price' => self::centavos($item['sales_price'] ?? '0'), 'cost' => 0]);
+                $product = Product::create($attributes + ['sku' => $item['code'], 'price' => self::centavos($item['sales_price'] ?? '0'), 'cost' => 0]);
                 $newCodes[$item['id']] = $item['code'];
+            }
+            if (array_key_exists('units', $item)) {
+                $this->syncErpUnits($product, $item['units'], $warnings);
             }
             $products++;
         }
@@ -382,14 +386,48 @@ class ErpSyncService
             ->whereIn('s.shift_id', $shiftIds)->where('s.location_id', $locationId)->whereNotNull('l.product_id')
             ->where(fn ($q) => $q->where(fn ($q) => $q->where('s.type', 'sale')->where('s.status', 'completed'))
                 ->orWhere(fn ($q) => $q->where('s.type', 'return')->where('l.restock', true)))
-            ->get(['l.product_id', 'l.quantity', 's.type']);
+            ->get(['l.product_id', 'l.quantity', 'l.unit_factor', 's.type']);
         $out = [];
         foreach ($rows as $r) {
-            $q = (string) $r->quantity;
+            $q = bcmul((string) $r->quantity, (string) ($r->unit_factor ?? '1'), 3);   // base units
             $out[$r->product_id] = bcadd($out[$r->product_id] ?? '0', $r->type === 'return' ? bcmul($q, '-1', 3) : $q, 3);
         }
 
         return $out;
+    }
+
+    /**
+     * The ERP item's other units → the product's selling units (by ERP unit code): factor and barcode from the ERP; a price
+     * set here is kept (null = factor × the piece price); units the ERP dropped are turned off. Lot / serial products sell in
+     * their base unit only, so they get none.
+     *
+     * @param  array<int, array<string, mixed>>  $units
+     * @param  array<int, string>  $warnings
+     */
+    private function syncErpUnits(Product $product, array $units, array &$warnings): void
+    {
+        if (($product->tracking ?? 'none') !== 'none') {
+            return;
+        }
+        $existing = $product->units()->whereNotNull('erp_uom')->get()->keyBy('erp_uom');
+        $seen = [];
+        foreach ($units as $u) {
+            $code = mb_substr((string) ($u['uom']['code'] ?? ''), 0, 20);
+            if ($code === '' || bccomp((string) $u['qty_per_unit'], '0', 3) <= 0) {
+                continue;
+            }
+            $seen[] = $code;
+            $barcode = ($u['barcode'] ?? null) ?: null;
+            if ($barcode && (Product::where('barcode', $barcode)->exists()
+                || ProductUnit::where('barcode', $barcode)->where(fn ($q) => $q->where('product_id', '!=', $product->id)->orWhereNull('erp_uom')->orWhere('erp_uom', '!=', $code))->exists())) {
+                $warnings[] = "Barcode {$barcode} of {$product->sku} ({$code}) is already on another product or unit; left empty.";
+                $barcode = null;
+            }
+            $row = ['name' => mb_substr((string) ($u['uom']['name'] ?? $code), 0, 40), 'factor' => bcadd((string) $u['qty_per_unit'], '0', 3),
+                'barcode' => $barcode, 'active' => true];
+            ($unit = $existing->get($code)) ? $unit->update($row) : $product->units()->create($row + ['erp_uom' => $code, 'sort' => count($seen)]);
+        }
+        $product->units()->whereNotNull('erp_uom')->whereNotIn('erp_uom', $seen)->update(['active' => false]);
     }
 
     /** ERP decimal string → centavos (half up) */

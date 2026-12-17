@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 // A line of a sale or return: a snapshot of the product at the time and its share of every amount
 // (lines add up exactly to the sale's totals). returned_quantity grows as returns are made against it.
-#[Fillable(['sale_id', 'product_id', 'original_line_id', 'sku', 'name', 'unit', 'tax_class', 'sc_pwd_eligible', 'price', 'modifiers', 'lots', 'serials',
+#[Fillable(['sale_id', 'product_id', 'original_line_id', 'sku', 'name', 'unit', 'unit_id', 'unit_factor', 'tax_class', 'sc_pwd_eligible', 'price', 'modifiers', 'lots', 'serials',
     'quantity', 'gross', 'discount_amount', 'statutory_discount', 'vat_exemption', 'vat_amount', 'net_total',
     'returned_quantity', 'restock'])]
 class SaleLine extends Model
@@ -24,6 +24,7 @@ class SaleLine extends Model
             'lots' => 'array',
             'serials' => 'array',
             'quantity' => 'decimal:3',
+            'unit_factor' => 'decimal:3',
             'gross' => 'integer',
             'discount_amount' => 'integer',
             'statutory_discount' => 'integer',

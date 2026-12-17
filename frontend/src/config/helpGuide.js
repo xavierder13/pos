@@ -726,13 +726,19 @@ const ARTICLES = [
     id: 'products', category: 'catalog', title: 'Products',
     path: '/products', permissions: ['product-list'],
     summary: 'What you sell: price, barcode, tax class, senior/PWD eligibility, tracking.',
-    keywords: ['product', 'item', 'price', 'barcode', 'sku', 'vat', 'exempt', 'zero rated', 'tax class'],
+    keywords: ['product', 'item', 'price', 'barcode', 'sku', 'vat', 'exempt', 'zero rated', 'tax class', 'unit', 'pack', 'box', 'case', 'uom'],
     steps: [
       '**Catalog → Products → Add Product**: name, SKU, barcode, category, price (VAT-inclusive).',
       'Tax class: **VATable**, **VAT-exempt** (e.g. fresh eggs, rice) or **zero-rated**.',
       'Tick **SC/PWD** if the senior/PWD discount applies to it.',
+      '**Selling units → Add a unit** to sell by pack, box or case too: its name (e.g. Box), how many base units it holds (12), its own barcode and price (empty = that many times the piece price).',
     ],
-    tips: ['Changing a price never changes past sales: each sale keeps the price it was sold at.'],
+    expected: ['At the register, scanning a unit\'s barcode adds that unit at its price; tapping the product asks which unit. Stock always moves in the base unit (a box of 12 takes 12).'],
+    tips: [
+      'Changing a price never changes past sales: each sale keeps the price it was sold at.',
+      'Products sold by lot or serial number are sold in their base unit only.',
+      'Connected to the ERP: an item\'s units of measure come in as selling units (their price stays yours to set).',
+    ],
     related: ['categories', 'modifiers', 'register-senior-pwd'],
   },
   {

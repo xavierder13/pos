@@ -98,6 +98,9 @@ const ProductView = () => {
             ['Barcode', record.barcode],
             ['Category', record.category?.name],
             ...(record.parent ? [['Variant of', <Link key="vp" to={`/products/${record.parent.id}`}>{record.parent.name}</Link>], ['Variant name', record.variant_name]] : []),
+            ...(record.units?.length ? [['Selling units', record.units.map((u) => (
+              <div key={u.id}>{u.name} ({Number(u.factor)} {record.unit}) · <span className="money">{formatMoney(u.selling_price)}</span>
+                {u.barcode && <span className="muted-sm"> · {u.barcode}</span>}{!u.active && ' (off)'}</div>))]] : []),
             ...(record.variants?.length ? [['Variants', record.variants.map((v) => <div key={v.id}><Link to={`/products/${v.id}`}>{v.variant_name ?? v.name}</Link> · <span className="money">{formatMoney(v.price)}</span>{!v.active && ' (inactive)'}</div>)]] : []),
             ['Modifier groups', record.modifier_groups?.length ? record.modifier_groups.map((g) => <Tag key={g.id}>{g.name}</Tag>) : null],
             ['Unit', record.unit],

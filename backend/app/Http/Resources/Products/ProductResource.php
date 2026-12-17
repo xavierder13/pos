@@ -27,6 +27,8 @@ class ProductResource extends JsonResource
             'parent' => $this->whenLoaded('parent', fn () => $this->parent?->only(['id', 'sku', 'name'])),
             'variants' => $this->whenLoaded('variants', fn () => $this->variants->map(fn ($v) => $v->only(['id', 'sku', 'name', 'variant_name', 'price', 'active']))),
             'variants_count' => $this->whenCounted('variants'),
+            'units' => $this->whenLoaded('units', fn () => $this->units->map(fn ($u) => $u->only(['id', 'name', 'barcode', 'price', 'erp_uom', 'active'])
+                + ['factor' => (string) $u->factor, 'selling_price' => $u->priceFrom((int) $this->price)])->values()),
             'modifier_group_ids' => $this->whenLoaded('modifierGroups', fn () => $this->modifierGroups->pluck('id')),
             'modifier_groups' => $this->whenLoaded('modifierGroups', fn () => $this->modifierGroups->map(fn ($g) => $g->only(['id', 'name']))),
             'unit' => $this->unit,

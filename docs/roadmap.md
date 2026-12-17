@@ -5,8 +5,8 @@ move shipped items to "Done" as one line each.
 
 ## Now
 
-- Next build: **G2** selling units and several barcodes per product, then **2** more statutory discounts, then the
-  rest as listed under "Next". G1 and item 1 are done (2026-12-18). The ERP connection is built (Done 2026-12-17); still open on it: lot / serial stock from the ERP, selling units
+- Paused after G2 (user, 2026-12-18). Next build when resumed: **2** more statutory discounts, then **G3** promotions,
+  then the rest as listed under "Next". G1, item 1 and G2 are done (2026-12-18). The ERP connection is built (Done 2026-12-17); still open on it: lot / serial stock from the ERP, selling units
   with G2, and charge sales with G4.
 
 ## Next
@@ -48,7 +48,7 @@ against the code). Ordered by how often a store hits it; sizes S / M / L.
 - ✅ (2026-12-18) **G1 Cash count by denomination at close (S).** Cashiers count the drawer by bill and coin (₱1000 … ₱0.25) on a
   cash-count sheet; the close asks only a total today. Count by denomination (kept on the Z), optional **blind close**
   (the cashier doesn't see the expected cash before counting), over / short on the reading.
-- **G2 Selling units and several barcodes per product (M).** Sell per piece, pack and case (each its own barcode and
+- ✅ (2026-12-18) **G2 Selling units and several barcodes per product (M).** Sell per piece, pack and case (each its own barcode and
   price, stock in the base unit): minimarts, pharmacies (tablet / strip / box), hardware (piece / box). Today a product has
   one unit and one barcode. Pairs with ERP item units (ERP `item_units`).
 - **G3 Promotions (M–L).** Dated price promotions (% or ₱ off an item / category), buy X get Y, bundles (3 for ₱100),
@@ -104,6 +104,11 @@ Settled 2026-12-02 from common PH practice (the user has no BIR background and a
   (email, CRM, or an API endpoint in this backend)?
 
 ## Done
+
+- 2026-12-18 **G2 Selling units**: a product sells by its base unit and by pack / box / case (`product_units`: name,
+  factor, own barcode, own price or factor × price); the register asks which unit or takes it from the scanned barcode;
+  a sale line keeps its unit and factor, stock / voids / returns / the ERP upload / the sales report count base units;
+  ERP item units (now in `GET /api/v1/items`) come in as selling units. Lot / serial products sell in their base unit.
 
 - 2026-12-18 **Per-branch BIR details**: a location's BIR branch code and address print on its tills' invoices, return
   slips and X / Z readings (the store-wide values where empty); each sale keeps the header it was issued under

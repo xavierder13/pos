@@ -106,7 +106,7 @@ class SaleService
 
             // the products as they are now: price, tax class and eligibility come from the catalog
             $products = Product::whereIn('id', collect($data['lines'])->pluck('product_id'))
-                ->with('modifierGroups.modifiers')->withCount(['variants' => fn ($q) => $q->where('active', true)])->get()->keyBy('id');
+                ->with(['modifierGroups.modifiers', 'units'])->withCount(['variants' => fn ($q) => $q->where('active', true)])->get()->keyBy('id');
             $lines = [];
             foreach ($data['lines'] as $line) {
                 $product = $products[$line['product_id']] ?? null;
@@ -117,7 +117,15 @@ class SaleService
                     throw new BusinessRuleException("Choose a variant of {$product->name}.");
                 }
                 $modifiers = $this->chosenModifiers($product, $line['modifier_ids'] ?? []);
-                $lines[] = ['product' => $product, 'price' => $product->price + array_sum(array_column($modifiers, 'price')),
+                // a selling unit (pack, box): its price; stock moves quantity × its factor in the base unit
+                $unit = null;
+                if (! empty($line['unit_id'])) {
+                    $unit = $product->units->firstWhere('id', (int) $line['unit_id']);
+                    if (! $unit || ! $unit->active) {
+                        throw new BusinessRuleException("That unit of {$product->name} is not for sale.");
+                    }
+                }
+                $lines[] = ['product' => $product, 'unit' => $unit, 'price' => ($unit ? $unit->priceFrom($product->price) : $product->price) + array_sum(array_column($modifiers, 'price')),
                     'modifiers' => $modifiers ?: null, 'quantity' => (string) $line['quantity'], 'serials' => $line['serials'] ?? [],
                     'tax_class' => $product->tax_class, 'sc_pwd_eligible' => $product->sc_pwd_eligible];
             }
@@ -160,11 +168,12 @@ class SaleService
             foreach ($lines as $i => $l) {
                 $p = $l['product'];
                 $saleLines[$i] = SaleLine::create($calc['lines'][$i] + [
-                    'sale_id' => $sale->id, 'product_id' => $p->id, 'sku' => $p->sku, 'name' => $p->name, 'unit' => $p->unit,
+                    'sale_id' => $sale->id, 'product_id' => $p->id, 'sku' => $p->sku, 'name' => $p->name,
+                    'unit' => $l['unit']?->name ?? $p->unit, 'unit_id' => $l['unit']?->id, 'unit_factor' => $l['unit'] ? (string) $l['unit']->factor : '1',
                     'tax_class' => $p->tax_class, 'sc_pwd_eligible' => $p->sc_pwd_eligible, 'price' => $l['price'],
                     'modifiers' => $l['modifiers'], 'quantity' => $l['quantity'],
                 ]);
-                $out[$i] = ['product_id' => $p->id, 'quantity' => bcmul($l['quantity'], '-1', 3), 'track' => ['serials' => $l['serials']], 'sale_line_id' => $saleLines[$i]->id];
+                $out[$i] = ['product_id' => $p->id, 'quantity' => bcmul(self::base($l['quantity'], $l['unit'] ? (string) $l['unit']->factor : '1'), '-1', 3), 'track' => ['serials' => $l['serials']], 'sale_line_id' => $saleLines[$i]->id];
             }
             foreach ($payments as $payment) {
                 SalePayment::create($payment + ['sale_id' => $sale->id]);
@@ -264,7 +273,7 @@ class SaleService
 
             $back = [];
             foreach ($sale->lines as $line) {
-                $back[] = ['product_id' => $line->product_id, 'quantity' => (string) $line->quantity,
+                $back[] = ['product_id' => $line->product_id, 'quantity' => self::base((string) $line->quantity, (string) $line->unit_factor),
                     'track' => ['serials' => $line->serials ?? [], 'lots' => $line->lots ?? []]];
             }
             $this->inventory->postSystem('void', $sale->location_id, $user->id, $back, ['sale_id' => $sale->id, 'reference' => $sale->number, 'note' => $reason]);
@@ -329,7 +338,7 @@ class SaleService
                 $kinds[$i] = ['tax_class' => $sold->tax_class, 'statutory' => $original->statutory_type !== null && $sold->sc_pwd_eligible];
                 $sold->update(['returned_quantity' => bcadd((string) $sold->returned_quantity, $qty, 3)]);
                 if ($rows[$i]['restock']) {
-                    $back[] = ['product_id' => $sold->product_id, 'quantity' => $qty, 'track' => ['serials' => $serials ?? [], 'lots' => $lots]];
+                    $back[] = ['product_id' => $sold->product_id, 'quantity' => self::base($qty, (string) $sold->unit_factor), 'track' => ['serials' => $serials ?? [], 'lots' => $lots]];
                 }
             }
 
@@ -361,7 +370,7 @@ class SaleService
                 $s = $r['sold'];
                 SaleLine::create($r['amounts'] + [
                     'sale_id' => $return->id, 'product_id' => $s->product_id, 'original_line_id' => $s->id,
-                    'sku' => $s->sku, 'name' => $s->name, 'unit' => $s->unit, 'tax_class' => $s->tax_class,
+                    'sku' => $s->sku, 'name' => $s->name, 'unit' => $s->unit, 'unit_id' => $s->unit_id, 'unit_factor' => $s->unit_factor, 'tax_class' => $s->tax_class,
                     'sc_pwd_eligible' => $s->sc_pwd_eligible, 'price' => $s->price, 'modifiers' => $s->modifiers,
                     'lots' => $r['lots'] ?: null, 'serials' => $r['serials'],
                     'quantity' => $r['quantity'], 'restock' => $r['restock'],
@@ -535,5 +544,11 @@ class SaleService
     private function qty(string $q): string
     {
         return rtrim(rtrim($q, '0'), '.') ?: '0';
+    }
+
+    /** A quantity sold in a unit → base units (what stock moves), 3 decimals. */
+    private static function base(string $quantity, string $factor): string
+    {
+        return bcmul($quantity, $factor, 3);
     }
 }
