@@ -5,8 +5,8 @@ move shipped items to "Done" as one line each.
 
 ## Now
 
-- Next build: **G1** cash count by denomination at close, then the other real-world gaps (G2–G8) between the numbered
-  items. The ERP connection is built (Done 2026-12-17); still open on it: lot / serial stock from the ERP, selling units
+- Next build: **1 Per-branch BIR details**, then **G2** selling units, then the rest as listed under "Next".
+  G1 is done (2026-12-18). The ERP connection is built (Done 2026-12-17); still open on it: lot / serial stock from the ERP, selling units
   with G2, and charge sales with G4.
 
 ## Next
@@ -45,7 +45,7 @@ Ordered by what a PH store needs on day one; items 1–3 need nothing from the c
 What PH minimarts, groceries, pharmacies and hardware stores use every day that this POS doesn't have yet (checked
 against the code). Ordered by how often a store hits it; sizes S / M / L.
 
-- **G1 Cash count by denomination at close (S).** Cashiers count the drawer by bill and coin (₱1000 … ₱0.25) on a
+- ✅ (2026-12-18) **G1 Cash count by denomination at close (S).** Cashiers count the drawer by bill and coin (₱1000 … ₱0.25) on a
   cash-count sheet; the close asks only a total today. Count by denomination (kept on the Z), optional **blind close**
   (the cashier doesn't see the expected cash before counting), over / short on the reading.
 - **G2 Selling units and several barcodes per product (M).** Sell per piece, pack and case (each its own barcode and
@@ -104,6 +104,10 @@ Settled 2026-12-02 from common PH practice (the user has no BIR background and a
   (email, CRM, or an API endpoint in this backend)?
 
 ## Done
+
+- 2026-12-18 **G1 Cash count by denomination and blind close**: the close counts the drawer by bill and coin (₱1000 …
+  1¢, or the total), kept on the shift and printed on the Z; **Blind close** (Setup → Store) hides the expected cash and
+  cash sales from the cashier until the count is in (supervisors with `shift-list` still see them).
 
 - 2026-12-17 **Connected to the ERP** (D14): Administration → ERP Connection (address, API client ID and secret,
   encrypted; Test connection), Locations → ERP store code, items / prices (the ERP store's price list, VAT added to a net

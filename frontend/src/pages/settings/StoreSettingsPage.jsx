@@ -99,6 +99,10 @@ const StoreSettingsPage = () => {
                   </Form.Item>
                 </Col>
               </Row>
+              <Form.Item name="blind_close" label="Blind close" valuePropName="checked"
+                tooltip="The cashier counts the drawer without seeing the expected cash; the Z reading shows over / short after the close. Managers (Shifts list) still see it.">
+                <Switch />
+              </Form.Item>
               <Typography.Paragraph type="secondary">Prices are VAT-inclusive. Changes apply to new sales; completed sales keep the amounts they were sold at.</Typography.Paragraph>
             </Card>
             <Card title="E-wallet QR (GCash · Maya · QR Ph)" size="small" style={{ marginTop: 16 }}>

@@ -27,6 +27,7 @@ class StoreSettingRequest extends FormRequest
             'vat_rate_bp' => ['required', 'integer', 'min:0', 'max:5000'],
             'sc_pwd_discount_bp' => ['required', 'integer', 'min:0', 'max:10000'],
             'max_discount_bp' => ['required', 'integer', 'min:0', 'max:10000'],
+            'blind_close' => ['sometimes', 'boolean'],
             'loyalty_enabled' => ['required', 'boolean'],
             'points_earn_per' => ['required', 'integer', 'min:1', 'max:100000000'],
             'point_value' => ['required', 'integer', 'min:1', 'max:100000000'],

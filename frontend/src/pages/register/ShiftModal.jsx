@@ -1,11 +1,14 @@
 // src/pages/register/ShiftModal.jsx — the open shift at the till: the X reading (live), pay-in / pay-out,
-// print the reading, and close the shift: count the cash, see over / short, get the Z reading.
+// print the reading, and close the shift: count the cash by bill and coin (or the total), see over / short, get the Z
+// reading. Blind close (store setting): the cashier sees no expected cash until the count is in (report.blind).
 
 import { useState } from 'react';
 import { Alert, App, Button, Descriptions, Form, Input, Modal, Segmented, Space, Tag } from 'antd';
 import { PrinterOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import MoneyInput from '../../components/inputs/MoneyInput';
+import CashCountGrid from '../../components/inputs/CashCountGrid';
+import { countTotal, toRows } from '../../utils/denominations';
 import shiftApi from '../../services/shifts/shiftApi';
 import handleApiError from '../../utils/handleApiError';
 import { formatMoney } from '../../utils/money';
@@ -18,7 +21,11 @@ const ShiftModal = ({ shift, pendingOffline = 0, onChange, onClosed, onPrint, on
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
   const r = shift.report;
-  const counted = Form.useWatch('counted_cash', form);
+  const [byCount, setByCount] = useState(true);   // count by bill and coin (default) or enter the total
+  const countedTotal = Form.useWatch('counted_cash', form);
+  const count = Form.useWatch('cash_count', form);
+  const counted = byCount ? (count ? countTotal(toRows(count)) : undefined) : countedTotal;
+  const blind = !!r.blind;
 
   const submit = async () => {
     try {
@@ -31,7 +38,10 @@ const ShiftModal = ({ shift, pendingOffline = 0, onChange, onClosed, onPrint, on
         setMode('reading');
         onChange(data.data);
       } else {
-        const { data } = await shiftApi.close(shift.id, { counted_cash: values.counted_cash ?? 0, notes: values.notes });
+        const payload = byCount
+          ? { cash_count: toRows(values.cash_count), counted_cash: countTotal(toRows(values.cash_count)) }
+          : { counted_cash: values.counted_cash ?? 0 };
+        const { data } = await shiftApi.close(shift.id, { ...payload, notes: values.notes });
         message.success(data.message);
         onClosed(data.data);
       }
@@ -51,17 +61,18 @@ const ShiftModal = ({ shift, pendingOffline = 0, onChange, onClosed, onPrint, on
       { key: 'r', label: `Returns (${r.returns_count})`, children: <span className="money">−{formatMoney(r.returns_total)}</span> },
       { key: 'n', label: 'Net sales', children: <strong className="money">{formatMoney(r.net_sales)}</strong> },
       { key: 'v', label: `Voids (${r.voids_count})`, children: <span className="money">{formatMoney(r.voids_total)}</span> },
+      ...(blind ? [{ key: 'blind', label: 'Cash', children: <Tag>Hidden until the count (blind close)</Tag> }] : []),
       ...Object.entries(r.payments).map(([m, p]) => ({ key: `p${m}`, label: `${METHOD_LABELS[m]} (${p.count})`, children: <span className="money">{formatMoney(p.amount)}</span> })),
       { key: 'f', label: 'Opening float', children: <span className="money">{formatMoney(r.cash.opening_float)}</span> },
       { key: 'pi', label: 'Pay-ins · pay-outs', children: <span className="money">{formatMoney(r.cash.pay_in)} · −{formatMoney(r.cash.pay_out)}</span> },
-      { key: 'e', label: 'Expected cash in drawer', children: <strong className="money">{formatMoney(r.cash.expected)}</strong> },
+      ...(blind ? [] : [{ key: 'e', label: 'Expected cash in drawer', children: <strong className="money">{formatMoney(r.cash.expected)}</strong> }]),
     ]} />
   );
 
-  const diff = (counted ?? 0) - r.cash.expected;
+  const diff = (counted ?? 0) - (r.cash.expected ?? 0);
 
   return (
-    <Modal open centered width={560} keyboard={false} onCancel={onClose}
+    <Modal open centered width={mode === 'close' && byCount ? 680 : 560} keyboard={false} onCancel={onClose}
       title={<Space>Shift #{shift.id} <Tag color="green">Open</Tag></Space>}
       footer={mode === 'reading' ? [
         <Button key="print" icon={<PrinterOutlined />} onClick={() => onPrint(r)}>Print X reading</Button>,
@@ -85,9 +96,18 @@ const ShiftModal = ({ shift, pendingOffline = 0, onChange, onClosed, onPrint, on
           )}
           {mode === 'close' && (
             <>
-              <p>Count every peso in the drawer. Expected: <strong className="money">{formatMoney(r.cash.expected)}</strong></p>
-              <Form.Item name="counted_cash" label="Counted cash" rules={[{ required: true, message: 'Enter the count.' }]}><MoneyInput size="large" autoFocus /></Form.Item>
-              {counted !== undefined && counted !== null && (
+              <Segmented block value={byCount ? 'count' : 'total'} onChange={(v) => setByCount(v === 'count')} style={{ marginBottom: 12 }}
+                options={[{ value: 'count', label: 'Count by bill and coin' }, { value: 'total', label: 'Enter the total' }]} />
+              <p>{blind ? 'Count every peso in the drawer. The expected amount shows on the Z reading after you close.'
+                : <>Count every peso in the drawer. Expected: <strong className="money">{formatMoney(r.cash.expected)}</strong></>}</p>
+              {byCount ? (
+                <Form.Item name="cash_count" rules={[{ validator: (_, v) => (v && toRows(v).length ? Promise.resolve() : Promise.reject(new Error('Count the drawer (enter the pieces of each bill and coin).'))) }]}>
+                  <CashCountGrid />
+                </Form.Item>
+              ) : (
+                <Form.Item name="counted_cash" label="Counted cash" rules={[{ required: true, message: 'Enter the count.' }]}><MoneyInput size="large" autoFocus /></Form.Item>
+              )}
+              {!blind && counted !== undefined && counted !== null && (
                 <p style={{ color: diff === 0 ? COLORS.success : COLORS.error, fontWeight: 700 }}>
                   {diff === 0 ? 'Balanced' : diff < 0 ? `Short ${formatMoney(-diff)}` : `Over ${formatMoney(diff)}`}
                 </p>

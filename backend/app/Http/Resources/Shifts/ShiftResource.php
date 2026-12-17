@@ -34,6 +34,7 @@ class ShiftResource extends JsonResource
             'closed_at' => $this->closed_at?->toIso8601String(),
             'expected_cash' => $this->expected_cash,
             'counted_cash' => $this->counted_cash,
+            'cash_count' => $this->cash_count,
             'cash_difference' => $this->cash_difference,
             'z_number' => $this->z_number,
             'notes' => $this->notes,

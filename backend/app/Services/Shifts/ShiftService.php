@@ -79,7 +79,7 @@ class ShiftService
                 throw new BusinessRuleException('This shift is closed.');
             }
             if ($type === 'pay_out' && $amount > $this->expectedCash($shift)) {
-                throw new BusinessRuleException('Not that much cash in the drawer.');
+                throw new BusinessRuleException('Not that much cash in the drawer.');   // says nothing of how much (blind close)
             }
             CashMovement::create(['shift_id' => $shift->id, 'type' => $type, 'amount' => $amount, 'reason' => $reason, 'user_id' => $user->id]);
             $label = ['pay_in' => 'Pay-in', 'pay_out' => 'Pay-out', 'no_sale' => 'No-sale drawer opening'][$type];
@@ -93,9 +93,24 @@ class ShiftService
     /**
      * Close the shift: freeze the Z reading, record the count.
      */
-    public function close(Shift $shift, int $countedCash, ?string $notes, User $user): Shift
+    /**
+     * @param  array<int, array{value: int, pieces: int}>|null  $cashCount  the drawer by bill and coin; its total is the count
+     */
+    public function close(Shift $shift, ?int $countedCash, ?string $notes, User $user, ?array $cashCount = null): Shift
     {
-        return Tx::run(function () use ($shift, $countedCash, $notes, $user) {
+        if ($cashCount !== null) {
+            $cashCount = Shift::normalizeCount($cashCount);
+            $total = Shift::countTotal($cashCount);
+            if ($countedCash !== null && $countedCash !== $total) {
+                throw new BusinessRuleException('The counted cash doesn\'t match the count by bill and coin.');
+            }
+            $countedCash = $total;
+        }
+        if ($countedCash === null) {
+            throw new BusinessRuleException('Enter the counted cash.');
+        }
+
+        return Tx::run(function () use ($shift, $countedCash, $cashCount, $notes, $user) {
             $shift = Shift::lockForUpdate()->findOrFail($shift->id);
             if (! $shift->isOpen()) {
                 throw new BusinessRuleException('This shift is already closed.');
@@ -111,9 +126,11 @@ class ShiftService
                 'closed_by' => $user->id,
                 'expected_cash' => $summary['cash']['expected'],
                 'counted_cash' => $countedCash,
+                'cash_count' => $cashCount ?: null,
                 'cash_difference' => $countedCash - $summary['cash']['expected'],
                 'z_number' => $zNumber,
-                'summary' => $summary + ['z_number' => $zNumber, 'counted_cash' => $countedCash, 'cash_difference' => $countedCash - $summary['cash']['expected']],
+                'summary' => $summary + ['z_number' => $zNumber, 'counted_cash' => $countedCash, 'cash_count' => $cashCount ?: null,
+                    'cash_difference' => $countedCash - $summary['cash']['expected']],
                 'notes' => $notes,
             ])->save();
             app(ErpSyncService::class)->queue($shift);   // waits for the ERP (sent after the response / by erp:sync)

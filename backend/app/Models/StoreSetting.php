@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 // The one row of store-wide settings (business on the invoice, tax mode, discounts, loyalty).
 // StoreSetting::current() always returns it (created with defaults if missing).
 #[Fillable(['business_name', 'trade_name', 'address', 'tin', 'branch_code', 'vat_registered', 'vat_rate_bp',
-    'sc_pwd_discount_bp', 'max_discount_bp', 'loyalty_enabled', 'points_earn_per', 'point_value',
+    'sc_pwd_discount_bp', 'max_discount_bp', 'blind_close', 'loyalty_enabled', 'points_earn_per', 'point_value',
     'receipt_header', 'receipt_footer', 'ewallet_qr', 'ewallet_qr_label'])]
 class StoreSetting extends Model
 {
@@ -26,6 +26,7 @@ class StoreSetting extends Model
             'sc_pwd_discount_bp' => 'integer',
             'max_discount_bp' => 'integer',
             'loyalty_enabled' => 'boolean',
+            'blind_close' => 'boolean',
             'points_earn_per' => 'integer',
             'point_value' => 'integer',
         ];

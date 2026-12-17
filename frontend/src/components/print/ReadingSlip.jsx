@@ -4,6 +4,7 @@
 import dayjs from 'dayjs';
 import './print.css';
 import { formatMoney } from '../../utils/money';
+import { denominationLabel } from '../../utils/denominations';
 import { METHOD_LABELS } from '../../services/sales/saleApi';
 
 const Row = ({ label, value, className }) => (
@@ -42,14 +43,20 @@ const ReadingSlip = ({ report: r, settings, cashier }) => (
     <hr />
     <div className="title">CASH</div>
     <Row label="Opening float" value={formatMoney(r.cash.opening_float)} />
-    <Row label="Cash sales" value={formatMoney(r.cash.cash_sales)} />
-    <Row label="Cash refunds" value={`−${formatMoney(r.cash.cash_refunds)}`} />
+    {!r.blind && <Row label="Cash sales" value={formatMoney(r.cash.cash_sales)} />}
+    {!r.blind && <Row label="Cash refunds" value={`−${formatMoney(r.cash.cash_refunds)}`} />}
     <Row label="Pay-ins" value={formatMoney(r.cash.pay_in)} />
     <Row label="Pay-outs" value={`−${formatMoney(r.cash.pay_out)}`} />
     <Row label="No-sale openings" value={r.cash.no_sale_count ?? 0} />
-    <Row className="big" label="Expected cash" value={formatMoney(r.cash.expected)} />
+    {!r.blind && <Row className="big" label="Expected cash" value={formatMoney(r.cash.expected)} />}
     {r.kind === 'Z' && (
       <>
+        {r.cash_count?.length > 0 && (
+          <>
+            <div className="title">CASH COUNT</div>
+            {r.cash_count.map((c) => <Row key={c.value} label={`${denominationLabel(c.value)} × ${c.pieces}`} value={formatMoney(c.value * c.pieces)} />)}
+          </>
+        )}
         <Row label="Counted cash" value={formatMoney(r.counted_cash)} />
         <Row className="big" label={r.cash_difference < 0 ? 'SHORT' : 'OVER'} value={formatMoney(Math.abs(r.cash_difference))} />
       </>

@@ -18,6 +18,7 @@ import storeSettingApi from '../../services/settings/storeSettingApi';
 import handleApiError from '../../utils/handleApiError';
 import { formatDateTime } from '../../utils/formatDate';
 import { formatMoney } from '../../utils/money';
+import { denominationLabel } from '../../utils/denominations';
 import SaleTags from '../sales/SaleTags';
 import OverShort from './OverShort';
 
@@ -72,15 +73,19 @@ const ShiftView = () => {
             <Col xs={24} md={12}>
               <ViewSection title="Cash" items={[
                 ['Opening float', <span key="f" className="money">{formatMoney(r.cash.opening_float)}</span>],
-                ['Cash sales', <span key="s" className="money">{formatMoney(r.cash.cash_sales)}</span>],
-                ['Cash refunds', <span key="r" className="money">−{formatMoney(r.cash.cash_refunds)}</span>],
+                ['Cash sales', r.blind ? null : <span key="s" className="money">{formatMoney(r.cash.cash_sales)}</span>],
+                ['Cash refunds', r.blind ? null : <span key="r" className="money">−{formatMoney(r.cash.cash_refunds)}</span>],
                 ['Pay-ins · pay-outs', <span key="p" className="money">{formatMoney(r.cash.pay_in)} · −{formatMoney(r.cash.pay_out)}</span>],
-                ['Expected', <strong key="e" className="money">{formatMoney(r.cash.expected)}</strong>],
+                ['Expected', r.blind ? <Tag key="e">Hidden until the count (blind close)</Tag> : <strong key="e" className="money">{formatMoney(r.cash.expected)}</strong>],
                 ['Counted', shift.counted_cash === null ? 'Not closed yet' : <span key="c" className="money">{formatMoney(shift.counted_cash)}</span>],
                 ['Over / short', <OverShort key="o" value={shift.cash_difference} />],
                 ['Closed', shift.closed_at ? `${formatDateTime(shift.closed_at)} by ${shift.closer?.name}` : null],
                 ['Notes', shift.notes],
               ]} />
+              {shift.cash_count?.length > 0 && (
+                <ViewSection title="Cash count" items={shift.cash_count.map((c) => [`${denominationLabel(c.value)} × ${c.pieces}`,
+                  <span key={c.value} className="money">{formatMoney(c.value * c.pieces)}</span>])} />
+              )}
             </Col>
             <Col xs={24} md={12}>
               <ViewSection title="Pay-ins, pay-outs, no-sale openings">
